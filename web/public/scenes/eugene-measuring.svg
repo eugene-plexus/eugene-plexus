@@ -7,7 +7,7 @@
       <stop offset="0" stop-color="#fbfafb" />
       <stop offset="1" stop-color="#f7f7f9" />
     </linearGradient>
-    <clipPath id="tape-slot"><rect x="100" y="200" width="160" height="40" /></clipPath>
+    <clipPath id="tape-slot"><rect x="96" y="200" width="160" height="40" /></clipPath>
   </defs>
   <style>
     #blade { transform-box: fill-box; transform-origin: 0% 50%; animation: blade 4s ease-in-out infinite; }
@@ -51,20 +51,20 @@
     <path d="M207 222 V231" stroke="#061a2e" stroke-width="3" stroke-linecap="round"/>
   </g>
 
-  <path d="M115 174 Q94 177 86 215 L104 230 L129 194" fill="#cf9a72" stroke="#e7bf9e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
   <g id="tape" stroke="#061a2e" stroke-linejoin="round">
     <g clip-path="url(#tape-slot)">
       <g id="blade">
-        <path d="M100 211 H204 V223 H100 Z" fill="#f3c25a" stroke-width="2.5"/>
+        <path d="M90 211 H204 V223 H90 Z" fill="#f3c25a" stroke-width="2.5"/>
         <path d="M112 211 V216 M124 211 V218 M136 211 V216 M148 211 V219 M160 211 V216 M172 211 V218 M184 211 V216 M196 211 V219" stroke-width="2"/>
         <path d="M202 207 H208 V227 H202 Z" fill="#9fb3c8" stroke-width="2.5"/>
       </g>
     </g>
-    <rect x="56" y="194" width="50" height="44" rx="11" fill="#f3c25a" stroke-width="4"/>
-    <circle cx="79" cy="216" r="11" fill="#29343d" stroke-width="3"/>
-    <path d="M66 194 V188 H80 V194" fill="#29343d" stroke-width="3"/>
+    <rect x="46" y="194" width="50" height="44" rx="11" fill="#f3c25a" stroke-width="4"/>
+    <circle cx="68" cy="216" r="11" fill="#29343d" stroke-width="3"/>
+    <path d="M54 194 V188 H68 V194" fill="#29343d" stroke-width="3"/>
   </g>
+
+  <path d="M115 174 Q94 177 86 215 L104 230 L129 194" fill="#cf9a72" stroke="#e7bf9e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
   <path d="M87 211 Q82 219 92 229 L112 237 Q121 237 119 230 L109 218 Q99 210 94 216" fill="#f7f7f9" stroke="#061a2e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 
