@@ -1,4 +1,4 @@
 {
-  "commit": "9f01d64899e49bbcd3447817d6814513b65be06d",
+  "commit": "6a6b5ac3ee4d09821bc5123e0af35d83fac676f1",
   "note": "The specs commit whose linked docs (support matrix, uninstall, application workflows, container guides) describe the published release. Installers stay on alpha-release.json's specsCommit."
 }
