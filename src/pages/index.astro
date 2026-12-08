@@ -179,7 +179,7 @@ const requirements = [
         <article class="principle">
           <Layers size={27} stroke-width={1.5} aria-hidden="true" />
           <h3>Engine setup, handled</h3>
-          <p>Install, update and remove llama.cpp, MLX and the experimental Strata from the browser, and restart them after a crash. Run a vLLM installation you already have. Eugene Plexus wraps upstream engines instead of replacing them.</p>
+          <p>Install, update and remove llama.cpp, MLX and the experimental Strata from the browser, and restart them after a crash. Run vLLM from its official container or an installation you already have. Eugene Plexus wraps upstream engines instead of replacing them.</p>
           <span class="principle-note">It manages engines and does not replace them.</span>
         </article>
         <article class="principle">
@@ -279,7 +279,7 @@ const requirements = [
         </details>
         <details>
           <summary>Which inference engines does it support?<ChevronDown size={19} aria-hidden="true" /></summary>
-          <p>Eugene installs and supervises llama.cpp, and drives a vLLM you installed. It also runs MLX on Apple silicon, checked on GitHub's macOS runners but not yet on a physical Mac. <strong>Strata</strong>, experimental, runs very large Qwen3.8-Flash-Next models on one consumer card by keeping their experts in system memory; it runs text only, one request at a time. Existing OpenAI-compatible servers, including Ollama and LM Studio, can also be connected without Eugene managing their processes. Hardware verification remains uneven; see the <a href="/architecture#status">current boundaries</a>.</p>
+          <p>Eugene installs and supervises llama.cpp, and drives a vLLM you installed or its official container image (real GPU container run pending). It also runs MLX on Apple silicon, checked on GitHub's macOS runners but not yet on a physical Mac. <strong>Strata</strong>, experimental, runs very large Qwen3.8-Flash-Next and Qwen4-35B-A3B models on one consumer card by keeping their experts in system memory; it runs text only, one request at a time by default. Existing OpenAI-compatible servers, including Ollama and LM Studio, can also be connected without Eugene managing their processes. Hardware verification remains uneven; see the <a href="/architecture#status">current boundaries</a>.</p>
         </details>
         <details>
           <summary>Can I use Claude Code and my other tools?<ChevronDown size={19} aria-hidden="true" /></summary>

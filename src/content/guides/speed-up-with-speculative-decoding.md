@@ -20,6 +20,6 @@ Speculative decoding lets a small predictor draft a few tokens ahead, and the mo
 - The companion must sit in the model's own folder. Eugene refuses one from anywhere else.
 - **Tokens drafted per step** is an expert setting. The default is 3.
 - A llama.cpp build that does not offer a drafting type is left without it, and the model's line says so.
-- vLLM and MLX are not covered here.
+- Discover and the Library also recognise DFlash, DSpark and EAGLE3 companions, and vLLM supports head, companion or repeated-text drafting; none of those additions has live speed or memory measurements yet. MLX is not covered here.
 
 </details>

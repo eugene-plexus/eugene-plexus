@@ -13,12 +13,12 @@ const records = 'https://github.com/eugene-plexus/specs/blob/main/docs/acceptanc
 const components = [
   {
     id: 'agent', name: 'Agent', icon: Server, where: 'One per machine',
-    what: 'The process on each machine. It installs, updates and removes llama.cpp, MLX and Strata, drives a vLLM you installed, checks memory before launch, starts search and result-sorting models, installs apps, and serves the web UI. It can keep a local copy of the models it runs.',
+    what: 'The process on each machine. It installs, updates and removes llama.cpp, MLX and Strata, runs vLLM from its official container or a vLLM you installed, checks memory before launch, keeps llama.cpp prompt caches on disk across planned restarts, pauses and resumes models, starts search and result-sorting models, installs apps, and serves the web UI. It can keep a local copy of the models it runs.',
     talks: 'Local components and engines, the control root for enrollment and discovery, and other agents for console requests.', repo: 'agent',
   },
   {
     id: 'gateway', name: 'Gateway', icon: Radio, where: 'One per install',
-    what: `One address for OpenAI-compatible chat, Responses, embeddings, rerank and media requests, plus Anthropic Messages. Every format shares routing, ${cacheAwareBalancingShipped ? 'cache-aware ' : ''}replica balancing, ordered failover, wake-on-demand and request metrics.`,
+    what: `One address for OpenAI-compatible chat, Responses, embeddings, rerank and media requests, Anthropic Messages, and Gemini generateContent. Every format shares model roles, routing, a fair priority queue, ${cacheAwareBalancingShipped ? 'cache-aware and time-to-first-token ' : ''}replica balancing, ordered failover, wake-on-demand, and Prometheus and OpenTelemetry metrics.`,
     talks: 'Your tools on one side; every driver on the other. Reads model defaults from the Library through its agent.', repo: 'gateway',
   },
   {
@@ -28,7 +28,7 @@ const components = [
   },
   {
     id: 'tool-driver', name: 'Tool driver', icon: Search, where: 'One per search account',
-    what: 'Runs web search for every API on a Brave, Google Search or SearXNG account, in the order you set. Only the search terms reach the search service.',
+    what: 'Runs web search for every API on a Brave, Google Search, Tavily or SearXNG account, in the order you set, plus remote MCP tools for Responses with egress address checks. Only the search terms reach the search service.',
     talks: 'The gateway, and one search service.', repo: 'tool-driver',
   },
   {
@@ -38,12 +38,12 @@ const components = [
   },
   {
     id: 'control', name: 'Control root', icon: ShieldCheck, where: 'One active per install',
-    what: 'The trust root, on one machine or across a homelab. It keeps the machine registry and replicated control state, signs people and apps in, issues one-time join tokens, coordinates signed rekeying, and can have a warm standby.',
+    what: 'The trust root, on one machine or across a homelab. It keeps the machine registry and replicated control state, signs people and apps in, issues one-time join tokens and short-lived operations tokens, enforces group policies and usage allowances, evaluates alerts, coordinates signed rekeying, and can have a warm standby.',
     talks: 'Every machine’s agent and every Job Site. It spawns nothing itself.', repo: 'control',
   },
   {
     id: 'ui', name: 'Web UI', icon: Monitor, where: 'Served by every agent',
-    what: 'Home for setup and a first reply, then the whole install from any machine’s console: Discover, Library, Backends, Routing, Metrics, Machines, Logs, People and Settings. Static files, not a separate server.',
+    what: 'Home for setup and a first reply, then the whole install from any machine’s console: Discover, Library, Backends, Routing, Metrics, Dashboards, Alerts, Usage, Machines, Hosts, Logs, People and Settings. Static files, not a separate server.',
     talks: 'Its own agent, which forwards to the right component wherever it runs.', repo: 'ui',
   },
   {
@@ -84,7 +84,7 @@ const glossary = [
       <p class="eyebrow"><span class="section-index">Architecture</span></p>
       <h1 id="arch-title">How Eugene Plexus is built</h1>
       <p class="arch-lead">Eugene Plexus installs and manages engines, helps choose model settings for your hardware, and connects compatible tools to local and cloud backends. One machine or a homelab, the same layers do the work. It is not an inference engine. Its own chat app, Workbench, is an optional app you install from the console.</p>
-      <p class="arch-lead">{release.version} snapshot: <time datetime="2026-10-15">October 15, 2026</time>. <a href="/install">Install it</a>. <a href="#status">Current boundaries</a>.</p>
+      <p class="arch-lead">{release.version} snapshot: <time datetime="2026-12-07">December 7, 2026</time>. <a href="/install">Install it</a>. <a href="#status">Current boundaries</a>.</p>
     </div>
   </section>
 
@@ -127,7 +127,7 @@ const glossary = [
             <ul class="chips">
               <li class="chip-strong">llama.cpp</li><li class="chip-strong">vLLM</li><li class="chip-strong">MLX</li><li class="chip-strong">Strata (experimental)</li><li>Ollama</li><li>LM Studio</li><li>Cloud APIs</li><li>Claude Code CLI</li><li>Codex CLI</li>
             </ul>
-            <p class="layer-note">llama.cpp, MLX and Strata are installed and supervised; vLLM is user-installed and supervised. External servers stay under your control. CLI backends invoke your installed tools using their existing login.</p>
+            <p class="layer-note">llama.cpp, MLX and Strata are installed and supervised; vLLM runs from its official container image or a user-installed build. External servers stay under your control. CLI backends invoke your installed tools using their existing login.</p>
           </div>
           <div class="layer-arrow" aria-hidden="true"><ArrowDown size={18} /><span>runs on</span><ArrowDown size={18} /></div>
           <div class="layer layer-hardware">
@@ -296,7 +296,7 @@ const glossary = [
         <article class="principle">
           <Cpu size={27} stroke-width={1.5} aria-hidden="true" />
           <h3>Engines</h3>
-          <p>The agent fetches, verifies and keeps llama.cpp in versioned directories, installs MLX and Strata where they fit, and removes any of them from Backends. vLLM is one you install; the agent finds and drives it. None is forked or replaced.</p>
+          <p>The agent fetches, verifies and keeps llama.cpp in versioned directories, installs MLX and Strata where they fit, pulls digest-pinned vLLM container images or drives a vLLM you installed, and removes any of them from Backends. None is forked or replaced.</p>
           <span class="principle-note">Upstream engines, supervised by the agent.</span>
         </article>
       </div>
@@ -309,7 +309,7 @@ const glossary = [
       <div>
         <p class="eyebrow"><span class="section-index">06 /</span> Current boundaries</p>
         <h2 id="status-title">The current release and its limits</h2>
-        <p class="glossary-intro">As of October 15, 2026. {release.version} is early software that works, but has the limits below. A v0.1.0 install updates from the console, the control root first; an alpha moves to v0.1.0 first. Versioned installers and a matching container image are available; this is not a production-readiness claim. <a href="/install">Installation guide</a>.</p>
+        <p class="glossary-intro">As of December 7, 2026. {release.version} is early software that works, but has the limits below. A v0.1.0 install updates from the console, the control root first (moving through v0.3.0 once before v0.4+); an alpha moves to v0.1.0 first. Versioned installers and a matching container image are available; this is not a production-readiness claim. <a href="/install">Installation guide</a>.</p>
         <p class="glossary-intro">The <a href={`${guides}/support-matrix.md`}>support matrix</a> says what has been measured, simulated or is still pending, and the <a href="https://github.com/eugene-plexus/specs/tree/main/docs/acceptance">acceptance records</a> hold each test's setup and results.</p>
         <p class="glossary-intro">For timings, see the <a href={`${records}/control-plane-measurements.md`}>control-plane measurement record</a>, with hardware, baselines and limits for each observation.</p>
         <a class="text-link" href="https://github.com/eugene-plexus/specs/blob/main/docs/design/audience-roadmap.md">Follow the roadmap <ArrowUpRight size={17} aria-hidden="true" /></a>
@@ -330,7 +330,7 @@ const glossary = [
         </div>
         <div class="glossary-row">
           <dt>Client APIs</dt>
-          <dd>OpenAI-compatible chat, Responses, tool calling, streaming, embeddings and rerank (Jina, Cohere and TEI requests); speech, transcription and translation, images, video, moderation and plain completions, each going only to a model that says it can do the job; and Anthropic Messages. A chat model is taken to call tools unless its engine or provider has shown it cannot, and a setting a backend ignores is named in the <code>x-eugene-plexus-ignored-settings</code> header. Web search is run by your install, on a Brave, Google Search or SearXNG account; only the search terms reach the search service. <a href={`${guides}/application-workflows.md`}>Claude Code, Codex and Open WebUI</a> have run with actual local models. This is not full vendor API parity.</dd>
+          <dd>OpenAI-compatible chat, Responses (with stored responses, conversations and remote MCP tools), tool calling, streaming, embeddings and rerank (Jina, Cohere and TEI requests); speech, transcription and translation, images, video, moderation and plain completions, each going only to a model that says it can do the job; Anthropic Messages; Gemini <code>generateContent</code>; model roles (such as <code>role:chat</code>); and OpenAI/Anthropic stored files via the core <code>store</code> service. A chat model is taken to call tools unless its engine or provider has shown it cannot, and a setting a backend ignores is named in the <code>x-eugene-plexus-ignored-settings</code> header. Web search is run by your install, on a Brave, Google Search, Tavily or SearXNG account; only the search terms reach the search service. <a href={`${guides}/application-workflows.md`}>Claude Code, Codex and Open WebUI</a> have run with actual local models. This is not full vendor API parity.</dd>
         </div>
         <div class="glossary-row">
           <dt>Messages limits</dt>
@@ -338,7 +338,7 @@ const glossary = [
         </div>
         <div class="glossary-row">
           <dt>Engines and hosts</dt>
-          <dd>llama.cpp and user-installed vLLM have live records on NVIDIA hardware; Windows and Linux in WSL2 have been exercised. Every GPU the operating system lists is detected and served by llama.cpp's Vulkan build where CUDA does not apply, and one model can span several cards; two discrete cards in one machine have not run that yet. MLX runs on GitHub's macOS runners, which expose Metal, and has not run on a physical Mac. Strata, experimental, prepared and ran a 68 GB model on one RTX 5090 under Windows (<a href={`${records}/ls5-preparation-run.md`}>record</a>). Kev decision models remain experimental. The container can run models too; its NVIDIA path awaits a physical run.</dd>
+          <dd>llama.cpp (<code>b13045</code>, 185 architectures including Qwen 4 with lazy-read VRAM fit) and user-installed vLLM have live records on NVIDIA hardware; Windows and Linux in WSL2 have been exercised. Container vLLM pulls digest-pinned official images where Docker or Podman has GPUs; a real GPU run awaits physical hardware. Every GPU the operating system lists is detected and served by llama.cpp's Vulkan build where CUDA does not apply, and one model can span several cards; two discrete cards in one machine have not run that yet. MLX runs on GitHub's macOS 15 and 26 runners, which expose Metal, and has not run on a physical Mac. Strata, experimental (<code>v0.2.28</code> multi-shape engine packages covering Qwen3.8-Flash-Next and Qwen4-35B-A3B), prepared and ran a 68 GB model on one RTX 5090 under Windows (<a href={`${records}/ls5-preparation-run.md`}>record</a>). Kev decision models remain experimental. The control-plane container can run models too; its NVIDIA path awaits a physical run.</dd>
         </div>
         <div class="glossary-row">
           <dt>Library and Discover</dt>
@@ -358,7 +358,7 @@ const glossary = [
         </div>
         <div class="glossary-row">
           <dt>Updates and logs</dt>
-          <dd>Machines and Needs Attention show every machine's update status, and any console updates any machine. Update all coordinates the root first, then workers and their installed catalogue apps, including Workbench; containers use their host's update controls. Progress survives a console restart. An update re-checks the channel first and installs nothing if the check fails or the target moved. Linux system updates and packaged installs have separate <a href={`${records}/v0.2.2-release-run.md`}>release checks</a>. Update all passed a two-node process test with simulated installers and app updates; a Windows machine updating itself has been observed once, not measured. Every machine's log is readable and followed live, with keys and tokens hidden.</dd>
+          <dd>Machines and Needs Attention show every machine's update status, and any console updates any machine. Update all coordinates the root first, then workers, managed llama.cpp builds (draining models one at a time) and their installed catalogue apps, including Workbench; containers use their host's update controls. Progress survives a console restart. An update re-checks the channel first and installs nothing if the check fails or the target moved. Release qualification and packaged installs have dedicated <a href={`${records}/v0.7.4-release-run.md`}>release checks</a>. Update all passed a two-node process test with simulated installers and app updates; a Windows machine updating itself has been observed once, not measured. Every machine's log is readable and followed live, with keys and tokens hidden.</dd>
         </div>
         <div class="glossary-row">
           <dt>Windows startup</dt>
@@ -366,7 +366,7 @@ const glossary = [
         </div>
         <div class="glossary-row">
           <dt>Trust boundary</dt>
-          <dd>Every machine signs with its own Ed25519 token key, made on that machine and never sent anywhere. The control root publishes a signed list of the keys it trusts, so a stolen worker key reads only what that worker could, and stops working when the root drops it (<a href="https://github.com/eugene-plexus/specs/blob/main/docs/design/per-node-token-keys.md">design</a>). On Linux, Eugene runs under its own account by default, and the Windows install folder is private to the service and administrators. A new install needs a passphrase of at least 12 characters, and browser requests addressed to an unrecognized public host name are refused. Settings guides HTTPS setup and trusted proxies, and the container can serve the console and Workbench on one HTTPS port.</dd>
+          <dd>Every machine signs with its own Ed25519 token key, made on that machine and never sent anywhere. The control root publishes a signed list of the keys it trusts and signs standby snapshots, so a stolen worker key reads only what that worker could, and stops working when the root drops it (<a href="https://github.com/eugene-plexus/specs/blob/main/docs/design/per-node-token-keys.md">design</a>). Updated machines use pinned TLS between machines and stop accepting cross-machine writes after 24 hours without root contact. Delegated operations powers (Models, Updates and restarts) use 10-minute per-machine tokens with a 90-day audit log, while secrets stay with the owner. Shared egress guards block loopback, link-local and cloud metadata targets on remote MCP, memory servers and alert webhooks (with an owner toggle for private-LAN webhooks). On Linux and macOS, Eugene runs under its own account by default, and the Windows install folder is private to the service and administrators. A new install needs a passphrase of at least 12 characters, and browser requests addressed to an unrecognized public host name are refused. Settings guides HTTPS setup and trusted proxies, and the container can serve the console and Workbench on one HTTPS port.</dd>
         </div>
         <div class="glossary-row">
           <dt>Model settings</dt>

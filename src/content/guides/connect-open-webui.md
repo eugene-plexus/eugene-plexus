@@ -16,10 +16,10 @@ To run the models, see [Run a local embedding model and reranker](/guides/run-se
 <details>
 <summary>Good to know</summary>
 
-- Eugene sets every outside address Open WebUI has: chat, document search, speech to text, text to speech, and image generation and editing all point at Eugene's gateway. Open WebUI 0.11.4 would otherwise send document text to api.openai.com. Version checks and analytics are off too.
+- Eugene sets every outside address Open WebUI has: chat, document search, web search, speech to text, text to speech, and image generation and editing all point at Eugene's gateway. Version checks and analytics are off too.
 - Open WebUI runs in an operating-system account of its own, with no access to Eugene's keys. A container that cannot make accounts for apps shows why and keeps **Install** disabled; install it on another machine.
 - Its key is listed on **Home** under **Use it from your apps**. Turning it off there cuts Open WebUI off. A key allows 8 requests at once and 600 a minute; raise them with **Edit limits**.
-- Open WebUI's own web search is off. It uses its own search keys, not the install's.
+- Open WebUI 0.12.3 uses Eugene's web search and image models (search uses provider snippets). Reset to Eugene's settings applies newly available models.
 - Open WebUI's sign-in form is off. People sign in only through Eugene.
 
 </details>

@@ -10,6 +10,7 @@ Another computer joins your install with one command that installs Eugene there 
 <summary>Good to know</summary>
 
 - A worker runs its own agent and the engines and models you start on it. The control root, one for the whole install, keeps the accounts, keys and records. The **Role** column shows `control`, `standby` or `agent`.
+- Set **Shown as** on **Machines** (or pass `-Label` on Windows / `--label` on POSIX when joining) to give the machine a display label right away.
 - If Eugene is already on that machine, the command moves it aside first. Nothing is deleted, and if the join fails it is put back.
 - A token you made by mistake appears under **Outstanding tokens**. Press **Revoke**.
 - The console has no button to remove a machine that has joined. To take Eugene off one, follow [Remove Eugene](/install#remove) on that machine.

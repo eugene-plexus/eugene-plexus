@@ -36,7 +36,7 @@ Workbench reads the folder's files as your documents and never changes anything 
 <summary>Good to know</summary>
 
 - A file can be up to 50 MiB, and Workbench keeps up to 100,000 passages for you.
-- It skips scanned PDFs (it cannot read text in pictures), PowerPoint, Excel, EPUB and RTF files, and files a cloud-sync program keeps online only.
+- Scanned PDFs need a configured vision model and your opt-in (up to 200 pages per document by default; team collections skip scanned pages). PowerPoint, Excel, EPUB and RTF files, and files a cloud-sync program keeps online only, are skipped.
 - A folder can hold up to 10,000 files and 2,048 MB. Only folders on the machine Workbench runs on can be added, not Job Site folders yet.
 - By default, passages are not sent to models outside your machines: the chat offers **Send for this chat**. Files you attach are always sent.
 - Folders need a Windows service install or a Linux system install, and on Linux, Landlock ABI 3 or later. They do not work on macOS.

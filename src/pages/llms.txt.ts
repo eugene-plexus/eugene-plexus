@@ -36,6 +36,8 @@ ${links}
 - [Library API](${source}/openapi/library.yaml): Model library API contract.
 - [Agent API](${source}/openapi/agent.yaml): Machine agent API contract.
 - [Inference driver API](${source}/openapi/inference-driver.yaml): Inference driver API contract.
+- [Store API](${source}/openapi/store.yaml): Stored files, responses and conversations API contract.
+- [Tool driver API](${source}/openapi/tool-driver.yaml): Server-run web search and remote MCP API contract.
 
 ## Development and source
 

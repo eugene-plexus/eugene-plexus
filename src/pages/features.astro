@@ -23,7 +23,7 @@ const sections = [
       <p class="eyebrow">What it does · {release.version}</p>
       <h1>Features in {release.version}</h1>
       <p class="lead" data-plain>Eugene runs AI models on your own machines and gives every app one address. Use it in place of Ollama or LM Studio, or beside them. Here is each part: what it does for you, what it looks like, and its limits.</p>
-      <p>v0.3.0 adds a People directory, delegated administration, sign-in with Google, Microsoft or OpenID Connect, a check of each person's access on every Workbench model request, speculative decoding for llama.cpp, and a Hosts page with each machine's history. You register Eugene with your sign-in provider yourself; live Google and Microsoft accounts were not tested. <a href={notes}>Read the release notes</a>.</p>
+      <p>{release.version} refreshes llama.cpp to <code>b13045</code> (185 architectures, including Qwen 4), adds Qwen 4 lazy-read VRAM fit and paginated Hugging Face discovery, and updates Strata to <code>v0.2.28</code> multi-shape engine packages. It builds on encrypted machine connections, a People directory with Google, Microsoft or OpenID Connect sign-in, delegated operations rights, permission-group models and routing, token and money allowances, dashboards and alerts with Prometheus and OpenTelemetry export, a fair gateway queue with on-disk prompt caches, stored Files and Responses, and container vLLM. Live Google and Microsoft sign-in and container vLLM on a physical GPU remain untested. <a href={notes}>Read the release notes</a>.</p>
       <nav class="jump" aria-label="On this page">
         {sections.map(([id, name]) => <a href={`#${id}`}>{name}</a>)}
       </nav>
@@ -51,6 +51,7 @@ const sections = [
         <li>Where to find models is a list: Hugging Face and compatible hubs, each with its own token, plus the engines' own lists.</li>
         <li>Delete a model from its page. The confirmation lists every file, keeps files another model uses, and refuses while a machine runs it.</li>
         <li>A model copied to a machine shows how many of its files are whole.</li>
+        <li>llama.cpp <code>b13045</code> covers 185 architectures including Qwen 4, with lazy-read VRAM fit for large per-layer embeddings, paginated Hugging Face discovery, and speculative decoding (MTP heads, companion files and repeated-text reuse).</li>
       </ul>
       <Shot name="sources" alt="The Where to find models setting: an ordered list with the engines’ own lists first and the Hugging Face hub second, its address and an empty token field, with arrows to reorder and buttons to add a hub or an engine’s list." />
       <Shot name="delete" alt="A model’s page in the Library with the Delete confirmation open: it names the one file it removes, with its full path and size, says it cannot be undone, and offers Delete and free 146 MB or Cancel." />
@@ -78,6 +79,8 @@ const sections = [
         <li>That includes Gemini, most of OpenRouter's tool models, and Strata.</li>
         <li>The Home page writes the setup for Codex (its config file, with the key in its own variable) and for Claude Code (the model's real window in tokens, and a reply limit that leaves room to compact).</li>
         <li>Claude Code's session titles, memory recall and prompt hooks work, and a full context window makes it compact and carry on.</li>
+        <li>Apps can request model roles such as <code>role:chat</code>, store Files and Responses conversations across turns, call remote MCP servers on Responses, and connect Gemini <code>generateContent</code> clients.</li>
+        <li>A fair priority queue, time-to-first-token replica balancing and on-disk llama.cpp prompt caches keep busy models responsive across turns and planned restarts.</li>
       </ul>
     </Feature>
 
@@ -89,15 +92,16 @@ const sections = [
         <li>Add a Google Gemini API account in Backends, with a key from Google AI Studio, beside OpenAI, OpenRouter, xAI and MiniMax accounts.</li>
         <li>Use a Claude Code or Codex subscription as a backend. It answers as a model only, and runs no tools or shell commands on the machine hosting it.</li>
         <li>Add LM Studio or Ollama with an address and an optional API key, so token-protected or proxied servers work.</li>
-        <li>Web search runs on your install's Brave, Google Search or SearXNG account; only the search terms reach the search service.</li>
+        <li>Web search runs on your install's Brave, Google Search, Tavily or SearXNG account; only the search terms reach the search service. Tavily was checked against a stand-in.</li>
         <li>Set the order web search tries its accounts in, under <strong>Routing → Web search order</strong>, or keep the default.</li>
       </ul>
       <Shot name="search-order" alt="The Web search order section of the Routing page: a numbered list with a SearXNG account first and a Brave Search account second, each with Move up and Move down, and Save order and Use the default order buttons." />
     </Feature>
 
-    <Feature id="strata" index="05" title="Strata" experimental lead="Run the very large Qwen3.8-Flash-Next models on one consumer graphics card, by keeping their experts in system memory." limits={['Strata runs text only, on one GPU, one request at a time, and its memory fit is unknown.']}>
+    <Feature id="strata" index="05" title="Strata" experimental lead="Run very large Qwen3.8-Flash-Next and Qwen4-35B-A3B models on one consumer graphics card, by keeping their experts in system memory." limits={['Strata runs text only, on one GPU, one request at a time, and its memory fit is unknown.']}>
       <ul>
         <li>Download and prepare from Discover in one action. <strong>Run</strong> suggests preparing when Strata suits the machine better.</li>
+        <li>Strata <code>v0.2.28</code> installs SHA-256-verified control, base and on-demand shape engine packages across Windows, Linux and macOS (CUDA, HIP, Metal and SYCL).</li>
         <li>Prepared models live in the Library, and each machine runs its own copy.</li>
         <li>Tools and structured output work.</li>
         <li>It prepared and ran a 68 GB model on one RTX 5090 under Windows, passing 18 of 19 checks.</li>
@@ -110,12 +114,15 @@ const sections = [
         <Shot name="machines" alt="The Machines page for two machines, desk-pc and garage-nas, both reachable, with the models each serves; a Standby section to choose a standby machine; and a Versions section where each machine reads v0.2.0, Up to date on releases, with Check now." caption="Each machine’s status and version on one page." />
       </Fragment>
       <ul>
-        <li>Machines and Needs Attention show every machine's update status. An update re-checks the channel first, and installs nothing if the check fails or the target moved.</li>
-        <li>A warm standby for the control root.</li>
+        <li>Machines and Needs Attention show every machine's update status. Checked engine updates drain and move running llama.cpp models one at a time, and <strong>Pause / Resume models</strong> frees a machine's graphics card from the console or Windows tray.</li>
+        <li>Encrypted inter-machine connections (pinned TLS) and a warm standby for the control root, with automatic discovery of a promoted root's address.</li>
+        <li>People, permission groups, Google/Microsoft/OpenID Connect sign-in, delegated <strong>Models</strong> and <strong>Updates and restarts</strong> operations rights, per-group model and role routing, and token and money allowances on <strong>Usage</strong>.</li>
+        <li><strong>Dashboards</strong>, <strong>Alerts</strong> (with optional webhook and opt-in private-LAN targets), <strong>Hosts</strong> history, and Prometheus <code>/metrics</code> and OpenTelemetry export.</li>
+        <li>vLLM from its official container image where Docker or Podman can use GPUs, beside user-installed vLLM (real GPU container run still pending).</li>
         <li>Guided HTTPS setup, trusted proxies, and one HTTPS port for the container.</li>
         <li>A replica whose model is still loading is skipped for another.</li>
         <li>Uninstall works offline: an Installed Apps entry on Windows, a removal app on a Mac. The Mac app has not been run on a physical Mac yet.</li>
-        <li>Metrics shows requests served and not served, with the percentage served.</li>
+        <li>Metrics shows requests served and not served, with the percentage served, plus queue waits and refusals by cause.</li>
       </ul>
       <Shot name="metrics" caption="From a demo install with a small model on the processor." alt="The Metrics page’s summary: 28 requests, 3 failed, median latency and first-token time, decode speed in tok/s, and a Request outcomes bar reading 89.3% served, 25 served and 3 not served." />
     </Feature>

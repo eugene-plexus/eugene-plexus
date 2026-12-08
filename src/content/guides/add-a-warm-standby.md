@@ -10,6 +10,6 @@ The standby's row shows whether it is up to date. To undo, press **Stop being th
 <summary>Known limits</summary>
 
 - Taking over is done on the standby with your passphrase; it is not a button in the console yet.
-- After a switch, only the machine that took over reaches the new root.
+- Updated machines learn a promoted root's address automatically. Sessions from before promotion need a new sign-in, and Home reports a promoted root that restarted locked.
 
 </details>
