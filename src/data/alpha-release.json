@@ -1,48 +1,48 @@
 {
-  "version": "v0.7.4",
-  "specsCommit": "4fbc96159a3770b0aa1188d39cab018e49883d46",
+  "version": "v0.7.5",
+  "specsCommit": "95fa0843e3282654a375723512aaaa5f3f313223",
   "components": {
-    "agent": "16242ecc1cc2cd85222955f0eadc7b8ac2c136a8",
-    "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
-    "gateway": "6bbe8aec39d84c1cf963149e26abad48b8736b0c",
-    "library": "7473e45c01e422c9b3334a8d6c7711d0fdf7ab55",
+    "agent": "717988e6da714f90dbac8ef78c0e5acc8d41b666",
+    "control": "147fdea3d35543ffcd1f4867be959b3840712252",
+    "gateway": "5e1b88425f645636332120747cea63a5aca9b79c",
+    "library": "87d12a4e2af9170495f598ab5911b43e59c9cc56",
     "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
     "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
-    "ui": "2ae360d5e19f91aa48592265d45751b02b563438",
-    "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+    "ui": "3b985a340e2d6e41e72285a1598393d8e708d43b",
+    "inference-driver": "f8bffa07d6a92105898a28a5e42ab43a8920faab"
   },
   "siteHost": "884d59ccd9f95c088974c6cd703c4f88d4243e0a",
   "files": {
     "install.sh": {
-      "sha256": "889a3ca65740a02f52b60e7260396f7d9f5151d338166773f5a8b0b44fef64ef",
+      "sha256": "8cba69cbd36253f4fab1444faaf16f190b04d3cc39a560ce35e098960a3a566e",
       "size": 404066,
-      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/scripts/install.sh"
+      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/95fa0843e3282654a375723512aaaa5f3f313223/scripts/install.sh"
     },
     "install.ps1": {
-      "sha256": "db8530bb93c6fed9a67cd2012e27d027f54da891a9beab5820ef421ce770c68b",
+      "sha256": "7e949733a4e174623eb602bc8995a88b3205915b304b018b4ec02f22af42a427",
       "size": 290334,
-      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/scripts/install.ps1"
+      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/95fa0843e3282654a375723512aaaa5f3f313223/scripts/install.ps1"
     },
     "requirements.lock": {
       "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
       "size": 115534,
-      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/release/requirements.lock"
+      "source": "https://raw.githubusercontent.com/eugene-plexus/specs/95fa0843e3282654a375723512aaaa5f3f313223/release/requirements.lock"
     }
   },
-  "container": "ghcr.io/eugene-plexus/control-plane:v0.7.4",
+  "container": "ghcr.io/eugene-plexus/control-plane:v0.7.5",
   "releaseInputs": {
     "format": 1,
     "python": "3.12",
     "uvMinimum": "0.12.18",
     "components": {
-      "agent": "16242ecc1cc2cd85222955f0eadc7b8ac2c136a8",
-      "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
-      "gateway": "6bbe8aec39d84c1cf963149e26abad48b8736b0c",
-      "library": "7473e45c01e422c9b3334a8d6c7711d0fdf7ab55",
+      "agent": "717988e6da714f90dbac8ef78c0e5acc8d41b666",
+      "control": "147fdea3d35543ffcd1f4867be959b3840712252",
+      "gateway": "5e1b88425f645636332120747cea63a5aca9b79c",
+      "library": "87d12a4e2af9170495f598ab5911b43e59c9cc56",
       "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
       "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
-      "ui": "2ae360d5e19f91aa48592265d45751b02b563438",
-      "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+      "ui": "3b985a340e2d6e41e72285a1598393d8e708d43b",
+      "inference-driver": "f8bffa07d6a92105898a28a5e42ab43a8920faab"
     },
     "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
     "vllmImages": {
