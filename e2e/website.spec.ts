@@ -2,14 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import release from '../src/data/alpha-release.json' with { type: 'json' };
 
-test('the homepage describes current capabilities with an explicit early-software boundary', async ({ page }) => {
+test('the homepage describes current capabilities clearly and accurately', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.hero-statement')).toHaveText('Run AI models on your own computer.');
-    await expect(page.locator('.hero-description')).toHaveText(/^Private and free\./);
-    await expect(page.locator('.hero-technical')).toContainText('Run LLMs locally on a self-hosted server');
-    await expect(page.locator('.hero-technical')).toContainText('OpenAI and Anthropic Messages APIs');
+    await expect(page.locator('.hero-statement')).toHaveText('One home for all your AI models.');
+    await expect(page.locator('.hero-description')).toHaveText(/^Run local models, keep Ollama and cloud keys/);
+    await expect(page.locator('.hero-technical')).toContainText('Self-hosted LLM control plane');
+    await expect(page.locator('.hero-technical')).toContainText('OpenAI, Anthropic Messages, and Gemini APIs');
     for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
-        await expect(page.locator(selector)).toHaveAttribute('content', /OpenAI and Anthropic Messages APIs.*Workbench/);
+        await expect(page.locator(selector)).toHaveAttribute('content', /OpenAI, Anthropic Messages, and Gemini APIs.*Workbench/);
         await expect(page.locator(selector)).not.toHaveAttribute('content', /First release available/);
     }
     await expect(page.locator('.principle h3')).toHaveText([
@@ -18,7 +18,8 @@ test('the homepage describes current capabilities with an explicit early-softwar
     await expect(page.locator('#configure')).toContainText('two-screen setup');
     await expect(page.locator('#runtimes')).toContainText('Download and run');
     await expect(page.locator('#routing')).toContainText('revocable client keys');
-    await expect(page.locator('#open-source')).toContainText('It is early software. It works, but it has rough edges and known limits.');
+    await expect(page.locator('#routing')).toContainText('Gemini CLI');
+    await expect(page.locator('#open-source')).toContainText('automated test suites and written acceptance records');
     const engines = page.locator('details').filter({ hasText: 'Which inference engines does it support?' });
     await engines.locator('summary').click();
     await expect(engines).toContainText('drives a vLLM you installed');
@@ -63,7 +64,7 @@ test('Plexus theme, local assets, accessible content, and responsive layout', as
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Eugene Plexus.');
     await expect(page).toHaveTitle('Run LLMs locally, self-hosted and free | Eugene Plexus');
     await expect(page.locator('main')).not.toContainText(/training|tokenizer|checkpoints/i);
-    await expect(page.locator('.release-note')).toContainText(`${release.version}: early software, with known limits.`);
+    await expect(page.locator('.release-note')).toContainText(`${release.version} · Apache 2.0`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'plexus');
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#141619');
@@ -296,7 +297,7 @@ test('a casual visitor sees what it does, what it looks like and what it needs',
         expect(rim.behindFill, `${mark} rim sits outside the silhouette`).toBe('stroke');
     }
     await expect(page.locator('#uses .use h3')).toHaveText([
-        'Chat privately on your PC', 'Ask your own documents', 'Use it from your phone', 'Power your coding tools', 'Keep what you already run', 'Work on your own machines',
+        'Power your coding tools', 'Unify what you already run', 'Chat privately on your PC', 'Ask your own documents', 'Work across your own machines', 'Use it from your phone',
     ]);
     await expect(page.locator('#uses').getByRole('link', { name: 'Everything it does' })).toHaveAttribute('href', '/features');
     const shots = page.locator('#see figure img');
@@ -310,7 +311,7 @@ test('a casual visitor sees what it does, what it looks like and what it needs',
     }
     await expect(page.locator('#requirements dt')).toHaveText(['Computer', 'Memory', 'Disk space', 'Graphics card']);
     await expect(page.locator('#requirements').getByRole('link', { name: 'Everything you need' })).toHaveAttribute('href', '/install#before');
-    for (const question of ['Is it free?', 'Does anything I type leave my computer?', 'How is this different from Ollama, LM Studio or ChatGPT?', 'Do I need to use the command line?']) {
+    for (const question of ['Is it free?', 'Does anything I type leave my computer?', 'How is this different from Ollama, LM Studio, LiteLLM or ChatGPT?', 'Do I need to use the command line?']) {
         await expect(page.locator('#questions summary').filter({ hasText: question })).toHaveCount(1);
     }
     // alpha.4 checks GitHub for updates; the answer about what goes online says so.
