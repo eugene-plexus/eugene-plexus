@@ -301,14 +301,23 @@ test('a casual visitor sees what it does, what it looks like and what it needs',
     ]);
     await expect(page.locator('#uses').getByRole('link', { name: 'Everything it does' })).toHaveAttribute('href', '/features');
     const shots = page.locator('#see figure img');
-    await expect(shots).toHaveCount(3);
+    await expect(shots).toHaveCount(4);
     for (const image of await shots.all()) {
         await image.scrollIntoViewIfNeeded();
         await expect(image).toHaveAttribute('alt', /\S{10,}/);
-        expect(await image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
         // The viewer and the no-JavaScript fallback use the original file.
         expect(await image.evaluate((img: HTMLImageElement) => img.closest('a.shot-open')?.getAttribute('href'))).toBe(await image.getAttribute('src'));
     }
+    // Interactive Routing Explorer switches tools and enforces Local-only policy cleanly.
+    const explorer = page.locator('#explorer');
+    await explorer.scrollIntoViewIfNeeded();
+    await explorer.getByRole('tab', { name: 'Gemini CLI' }).click();
+    await expect(explorer.locator('#panel-gemini-cli')).toBeVisible();
+    await expect(explorer.locator('#panel-gemini-cli')).toContainText('GOOGLE_GEMINI_BASE_URL');
+    await explorer.getByRole('button', { name: 'Local-only key' }).click();
+    await expect(explorer.locator('#panel-gemini-cli [data-fallback-status]')).toHaveText('Blocked by key policy');
+    await expect(page.locator('.compare-grid .compare-card')).toHaveCount(2);
     await expect(page.locator('#requirements dt')).toHaveText(['Computer', 'Memory', 'Disk space', 'Graphics card']);
     await expect(page.locator('#requirements').getByRole('link', { name: 'Everything you need' })).toHaveAttribute('href', '/install#before');
     for (const question of ['Is it free?', 'Does anything I type leave my computer?', 'How is this different from Ollama, LM Studio, LiteLLM or ChatGPT?', 'Do I need to use the command line?']) {

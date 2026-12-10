@@ -1,0 +1,41 @@
+---
+import { Check, X } from '@lucide/astro';
+
+const withoutEugene = [
+  'Separate ports, base URLs, and API keys scattered across Claude Code, Codex, Gemini CLI, and Open WebUI.',
+  'Models locked inside opaque blob stores or duplicated across machines and drives.',
+  'Manual terminal restarts whenever llama.cpp crashes or runs out of VRAM.',
+  'Rate limits or a busy local GPU bring your coding session to a halt.',
+  'Re-uploading the same local documents into every chat app with no shared MCP access.',
+];
+
+const withEugene = [
+  'One local address serving OpenAI, Anthropic Messages, and Gemini APIs with revocable per-app keys.',
+  'Plain GGUF and model folders stay where you put them, with hardware-fit checks before download.',
+  'Browser-managed llama.cpp and vLLM with automatic crash recovery and idle unload/wake.',
+  'Cache-aware load balancing across copies and automatic failover to Ollama, cloud keys, or subscriptions.',
+  'Workbench answers from your local files with citations and connects to every agent over MCP.',
+];
+---
+
+<div class="compare-grid" aria-label="Before and after Eugene Plexus">
+  <article class="compare-card compare-before">
+    <p class="compare-eyebrow">Without Eugene Plexus</p>
+    <h3>Juggling tools, ports, and keys</h3>
+    <ul role="list">
+      {withoutEugene.map((item) => (
+        <li><X size={16} aria-hidden="true" /><span>{item}</span></li>
+      ))}
+    </ul>
+  </article>
+
+  <article class="compare-card compare-after">
+    <p class="compare-eyebrow">With Eugene Plexus</p>
+    <h3>One self-hosted control plane</h3>
+    <ul role="list">
+      {withEugene.map((item) => (
+        <li><Check size={16} aria-hidden="true" /><span>{item}</span></li>
+      ))}
+    </ul>
+  </article>
+</div>

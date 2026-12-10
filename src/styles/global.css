@@ -465,10 +465,9 @@ p {
 
 .shots {
     display: grid;
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-    grid-template-areas: "reply phone" "apps phone";
-    gap: 28px 36px;
-    margin-top: 50px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 32px;
+    margin-top: 44px;
     align-items: start;
 }
 
@@ -521,6 +520,349 @@ p {
     color: var(--muted);
     font-size: 15px;
     margin-top: 12px;
+}
+
+/* Interactive Routing Explorer & Before/After comparison */
+.explorer-section {
+    background: var(--panel);
+}
+
+.explorer-frame {
+    margin-top: 40px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 22px;
+}
+
+.explorer-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.explorer-tabs,
+.explorer-policy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.explorer-tab,
+.policy-btn,
+.copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.explorer-tab:hover,
+.policy-btn:hover,
+.copy-btn:hover {
+    border-color: var(--border-hover);
+    background: var(--panel-hover);
+}
+
+.explorer-tab.is-active {
+    background: var(--accent-left);
+    border-color: var(--accent-left);
+    color: var(--on-accent-left);
+}
+
+.policy-btn.is-active {
+    background: var(--panel-soft);
+    border-color: var(--accent-left);
+    color: var(--accent-left);
+}
+
+.explorer-tab:focus-visible,
+.policy-btn:focus-visible,
+.copy-btn:focus-visible {
+    outline: 2px solid var(--accent-left);
+    outline-offset: 2px;
+}
+
+.explorer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 22px;
+    align-items: start;
+}
+
+.explorer-body.is-hidden {
+    display: none;
+}
+
+.explorer-flow {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1.1fr) auto minmax(0, 1.25fr);
+    gap: 12px;
+    align-items: center;
+}
+
+.flow-connector {
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.flow-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 15px;
+    min-width: 0;
+}
+
+.flow-hub {
+    border-left: 3px solid var(--accent-left);
+}
+
+.flow-local {
+    border-left: 3px solid var(--accent-engine);
+}
+
+.flow-fallback {
+    border-left: 3px solid var(--accent-right);
+}
+
+.flow-fallback.is-blocked {
+    border-left-color: var(--border);
+    opacity: 0.72;
+}
+
+.flow-targets {
+    display: grid;
+    gap: 10px;
+}
+
+.flow-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.flow-card h3 {
+    font-size: 16px;
+    margin-top: 6px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.flow-meta,
+.flow-note,
+.flow-targets p {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.flow-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.flow-card code {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    color: var(--foreground);
+    background: var(--panel-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.flow-target-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.flow-pill {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+}
+
+.flow-pill-active {
+    color: var(--accent-engine);
+    border-color: var(--accent-engine);
+}
+
+.flow-pill-warm {
+    color: var(--accent-right);
+    border-color: var(--accent-right);
+}
+
+.flow-pill-blocked {
+    color: var(--muted);
+    border-color: var(--border);
+}
+
+.explorer-code {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+    min-width: 0;
+}
+
+.explorer-code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.explorer-code pre {
+    margin: 0;
+    padding: 12px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow-x: auto;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--foreground);
+}
+
+.explorer-code pre:focus-visible {
+    outline: 2px solid var(--accent-left);
+    outline-offset: 2px;
+}
+
+.explorer-code-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 40px;
+}
+
+.compare-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px 26px;
+}
+
+.compare-after {
+    border-top: 3px solid var(--accent-left);
+}
+
+.compare-before {
+    border-top: 3px solid var(--border-hover);
+}
+
+.compare-eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+}
+
+.compare-after .compare-eyebrow {
+    color: var(--accent-left);
+}
+
+.compare-card h3 {
+    font-size: 20px;
+    margin-top: 6px;
+}
+
+.compare-card ul {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0 0;
+    display: grid;
+    gap: 11px;
+}
+
+.compare-card li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.compare-before li svg {
+    color: var(--accent-right);
+    margin-top: 4px;
+}
+
+.compare-after li svg {
+    color: var(--accent-engine);
+    margin-top: 4px;
+}
+
+.compare-after li span {
+    color: var(--foreground);
+}
+
+@media (max-width: 1080px) {
+    .explorer-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .explorer-flow {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .flow-connector {
+        transform: rotate(90deg);
+        padding: 2px 0;
+    }
+}
+
+@media (max-width: 780px) {
+    .compare-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .explorer-frame {
+        padding: 16px;
+    }
 }
 
 .shot-phone figcaption {
@@ -597,7 +939,6 @@ p {
 
     .shots {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "reply" "phone" "apps";
     }
 
     .requirement {

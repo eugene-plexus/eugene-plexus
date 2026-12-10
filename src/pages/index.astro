@@ -1,7 +1,9 @@
 ---
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Boxes, Check, ChevronDown, Code, Cpu, Database, FileText, HardDrive, House, Layers, MessageSquare, Radio, SlidersHorizontal, Smartphone } from '@lucide/astro';
+import BeforeAfter from '../components/BeforeAfter.astro';
 import Face from '../components/Face.astro';
 import Mascot from '../components/Mascot.astro';
+import RoutingExplorer from '../components/RoutingExplorer.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import release from '../data/alpha-release.json';
 import { cacheAwareBalancingShipped } from '../lib/features';
@@ -125,25 +127,31 @@ const requirements = [
     </div>
   </section>
 
+  <RoutingExplorer />
+
   <section class="section see-section" id="see" aria-labelledby="see-title">
     <div class="container">
       <div class="section-heading" data-plain>
-        <p class="eyebrow"><span class="section-index">02 /</span> See it</p>
+        <p class="eyebrow"><span class="section-index">03 /</span> See it</p>
         <h2 id="see-title">What it looks like</h2>
-        <p>Real screens from a running install, with a small model answering on the processor.</p>
+        <p>Real screens from a live two-machine install with an RTX 5090, a Quadro P4000, and OpenRouter.</p>
       </div>
       <div class="shots" data-plain>
-        <figure class="shot shot-reply">
-          <a class="shot-open" href="/screenshots/first-reply.webp"><img src="/screenshots/first-reply.webp" width="1200" height="595" loading="lazy" decoding="async" alt="The Try it card on the console’s Home page. The model qwen3-0.6b, running on the processor, has answered “Suggest three names for a friendly home robot.” with a numbered list of three names." /></a>
-          <figcaption>Your first reply, right in the browser.</figcaption>
+        <figure class="shot">
+          <a class="shot-open" href="/screenshots/discover-fit.webp"><img src="/screenshots/discover-fit.webp" width="1024" height="1019" loading="lazy" decoding="async" alt="The Discover page scoring models for a Quadro P4000 before download, showing Qwen3.6-35B-A3B with experts in system memory, KV cache size, and fit badges." /></a>
+          <figcaption>Check what fits your graphics card and system memory before downloading a model.</figcaption>
         </figure>
-        <figure class="shot shot-phone">
-          <a class="shot-open" href="/screenshots/phone-first-reply.webp"><img src="/screenshots/phone-first-reply.webp" width="480" height="740" loading="lazy" decoding="async" alt="The same Try it card on a phone-sized screen, answering “Give me one name for a cat, in one short sentence.” with “A cat named Whisker.”" /></a>
-          <figcaption>The same page on your phone.</figcaption>
+        <figure class="shot">
+          <a class="shot-open" href="/screenshots/multi-machine-backends.webp"><img src="/screenshots/multi-machine-backends.webp" width="1024" height="1019" loading="lazy" decoding="async" alt="The Backends page managing OpenRouter with 723 models, a managed llama.cpp embedding model on a Quadro P4000, and a managed Strata model on an RTX 5090 across two machines." /></a>
+          <figcaption>Manage local engines and cloud providers across two machines from one browser.</figcaption>
         </figure>
-        <figure class="shot shot-apps">
-          <a class="shot-open" href="/screenshots/connect-your-apps.webp"><img src="/screenshots/connect-your-apps.webp" width="1200" height="362" loading="lazy" decoding="async" alt="The Use it from your apps card: one address for Claude Code, Codex and other apps, checked as answering, the model to use, and the keys made for apps." /></a>
-          <figcaption>One address, a model name and a key for your apps, with setup steps for each.</figcaption>
+        <figure class="shot">
+          <a class="shot-open" href="/screenshots/gateway-observability.webp"><img src="/screenshots/gateway-observability.webp" width="1024" height="1019" loading="lazy" decoding="async" alt="The Observability view showing uptime, routable services, routing slots, and live slot gauges for local and OpenRouter model routes." /></a>
+          <figcaption>Watch live traffic, routing slots, and model availability in real time.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a class="shot-open" href="/screenshots/apps-catalog.webp"><img src="/screenshots/apps-catalog.webp" width="1024" height="1019" loading="lazy" decoding="async" alt="The Apps page showing Workbench running alongside one-click installation cards for Open WebUI and Hindsight long-term memory." /></a>
+          <figcaption>Install Workbench, Open WebUI, and optional memory apps with one click.</figcaption>
         </figure>
       </div>
     </div>
@@ -152,7 +160,7 @@ const requirements = [
   <section class="section requirements-section" id="requirements" aria-labelledby="requirements-title">
     <div class="container requirements-layout">
       <div data-plain>
-        <p class="eyebrow"><span class="section-index">03 /</span> Before you install</p>
+        <p class="eyebrow"><span class="section-index">04 /</span> Before you install</p>
         <h2 id="requirements-title">Will it run on my computer?</h2>
         <p>If it has 16 GB of memory, probably. Eugene checks your real hardware before any download and tells you which models fit.</p>
         <a class="text-link" href="/install#before">Everything you need <ArrowRight size={17} aria-hidden="true" /></a>
@@ -171,10 +179,11 @@ const requirements = [
   <section class="section" id="platform" aria-labelledby="platform-title">
     <div class="container">
       <div class="section-heading">
-        <p class="eyebrow"><span class="section-index">04 /</span> The platform</p>
+        <p class="eyebrow"><span class="section-index">05 /</span> The platform</p>
         <h2 id="platform-title">Engine management and API routing<br />in one browser console</h2>
         <p>Ollama and LM Studio run local models; LiteLLM routes cloud APIs. Eugene Plexus combines both in one self-hosted control plane — without locking your model files into opaque blobs or burying you in YAML.</p>
       </div>
+      <BeforeAfter />
       <div class="principles">
         <article class="principle">
           <Layers size={27} stroke-width={1.5} aria-hidden="true" />
@@ -201,7 +210,7 @@ const requirements = [
   <section class="section workflow-section" id="workflow" aria-labelledby="workflow-title">
     <div class="container workflow-layout">
       <div class="workflow-intro">
-        <p class="eyebrow"><span class="section-index">05 /</span> The workflow</p>
+        <p class="eyebrow"><span class="section-index">06 /</span> The workflow</p>
         <h2 id="workflow-title">From a model on disk<br /><span class="accent-text">to the apps you use</span></h2>
         <p>The console's Home page brings setup, the first model, and the first reply together. The side panel lists every machine and setting as your setup grows.</p>
         <a class="text-link" href="/architecture">Explore the architecture <ArrowRight size={17} aria-hidden="true" /></a>
@@ -228,7 +237,7 @@ const requirements = [
   <section class="section open-source-section" id="open-source" aria-labelledby="open-source-title">
     <div class="container open-source-layout">
       <div>
-        <p class="eyebrow"><span class="section-index">06 /</span> Built in the open</p>
+        <p class="eyebrow"><span class="section-index">07 /</span> Built in the open</p>
         <h2 id="open-source-title">Built in the open, tested end to end</h2>
         <p>Eugene Plexus is actively developed under Apache 2.0, with versioned Windows, Linux, and container releases in {release.version}. Every shipped feature is backed by automated test suites and written acceptance records, with clear boundaries where platform coverage is still growing.</p>
         <p>Follow the <a href="https://github.com/eugene-plexus/specs/blob/main/docs/design/audience-roadmap.md">current roadmap</a> and <a href="https://github.com/eugene-plexus/specs/tree/main/docs/acceptance">acceptance records</a> for what is built, what has been exercised, and what is next.</p>
@@ -249,7 +258,7 @@ const requirements = [
   <section class="section questions-section" id="questions" aria-labelledby="questions-title">
     <div class="container questions-layout">
       <div>
-        <p class="eyebrow"><span class="section-index">07 /</span> A few details</p>
+        <p class="eyebrow"><span class="section-index">08 /</span> A few details</p>
         <h2 id="questions-title">Common questions</h2>
       </div>
       <div class="questions">
