@@ -7,6 +7,7 @@ const assets = [
     ['IBM Plex Sans', 'node_modules/@fontsource-variable/ibm-plex-sans/LICENSE'],
     ['IBM Plex Mono', 'node_modules/@fontsource/ibm-plex-mono/LICENSE'],
     ['Lucide icons', 'node_modules/@lucide/astro/LICENSE'],
+    ['Three.js', 'node_modules/three/LICENSE'],
 ] as const;
 
 export const prerender = true;
