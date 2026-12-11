@@ -501,10 +501,11 @@ export class ObservatoryEngine {
             this.lastTime = now;
             const elapsed = now * 0.001;
 
+            const instant = this.reducedMotion || this.isSoftwareRenderer;
             const dz = this.targetZ - this.currentZ;
             const zMoving = Math.abs(dz) > 0.0004;
             if (zMoving) {
-                this.currentZ += dz * Math.min(1, dt * 8.5);
+                this.currentZ = instant ? this.targetZ : this.currentZ + dz * Math.min(1, dt * 8.5);
                 this.dirty = true;
             } else if (this.currentZ !== this.targetZ) {
                 this.currentZ = this.targetZ;
@@ -536,8 +537,9 @@ export class ObservatoryEngine {
             const targetY = this.targetYaw + (this.reducedMotion ? 0 : this.pointerNormX * 0.12 * pointerScale);
             const targetP = effectiveBasePitch + (this.reducedMotion ? 0 : this.pointerNormY * 0.08 * pointerScale);
 
-            this.yaw += (targetY - this.yaw) * Math.min(1, dt * 6.5);
-            this.pitch += (targetP - this.pitch) * Math.min(1, dt * 6.5);
+            const camEase = instant ? 1 : Math.min(1, dt * 6.5);
+            this.yaw += (targetY - this.yaw) * camEase;
+            this.pitch += (targetP - this.pitch) * camEase;
             if (Math.abs(targetY - this.yaw) > 0.002 || Math.abs(targetP - this.pitch) > 0.002) {
                 this.dirty = true;
             }
@@ -545,8 +547,9 @@ export class ObservatoryEngine {
             this.rootGroup.rotation.y = this.yaw;
             this.rootGroup.rotation.x = this.pitch;
 
-            this.zoomFactor += (this.targetZoomFactor - this.zoomFactor) * Math.min(1, dt * 8.0);
-            this.stageOffsetY += (this.targetStageOffsetY - this.stageOffsetY) * Math.min(1, dt * 8.0);
+            const zoomEase = instant ? 1 : Math.min(1, dt * 8.0);
+            this.zoomFactor += (this.targetZoomFactor - this.zoomFactor) * zoomEase;
+            this.stageOffsetY += (this.targetStageOffsetY - this.stageOffsetY) * zoomEase;
             if (
                 Math.abs(this.targetZoomFactor - this.zoomFactor) > 0.002 ||
                 Math.abs(this.targetStageOffsetY - this.stageOffsetY) > 0.002
