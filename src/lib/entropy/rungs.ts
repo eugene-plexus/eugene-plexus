@@ -147,20 +147,20 @@ export const ALL_RUNGS: RungSpec[] = [
         eraId: 'matter',
         eraLabel: 'Era I · Passive Matter',
         title: 'Quantum Fields',
-        subtitle: 'The Restless Vacuum',
+        subtitle: 'Infinite Fermion (Matter) & Boson (Force) Horizons',
         logBits: 0.8,
         bitsLabel: '~10⁰–10¹ bits · field mode',
         upkeepWkg: 0,
         upkeepLabel: '0 W/kg · Zero-point lock',
         activeUpkeep: false,
-        summary: 'Continuous space-filling fields seething with zero-point energy—even empty space mathematically refuses to be pure nothingness.',
+        summary: 'Overlapping infinite fields—Fermion matter fields below and Boson force fields above—boil with localized ripples whose virtual excitations rush together and cancel out.',
         glue: 'Gauge symmetries & Heisenberg uncertainty',
-        memory: 'Field phase, momentum & quantum excitations',
+        memory: 'Fermion & boson field phase and wave excitations',
         upkeepDesc: '0 W/kg (vacuum cannot decay further)',
-        fail: 'Virtual particle pairs annihilate in <10⁻²¹ s',
+        fail: 'Opposing virtual excitations cancel in <10⁻²¹ s',
         deepDive: [
-            'In confirmed physics (Quantum Field Theory), particles are not the deepest layer—fields are. Space is filled everywhere by overlapping oceans: the electromagnetic field, electron field, quark fields, gluon field, and Higgs field.',
-            'Because of Heisenberg uncertainty, none of these fields can sit perfectly flat at zero. Even the emptiest void boils with fleeting ripples—the universe’s baseline refusal to collapse into nothing.'
+            'Confirmed physics splits the universe’s underlying oceans into two families: Fermion fields (below, cyan), whose ripples refuse to stack in the same state and form solid matter, and Boson fields (above, gold-violet), whose ripples pile together freely to carry forces.',
+            'Because of Heisenberg uncertainty, neither horizon can sit flat. Localized wave-packets pinch out of both fields, travel toward each other, and mutually cancel back into pure wave energy—the restless vacuum before persistent particles lock in.'
         ],
         palette: PALETTES.matter,
     },
@@ -171,7 +171,7 @@ export const ALL_RUNGS: RungSpec[] = [
         eraId: 'matter',
         eraLabel: 'Era I · Passive Matter',
         title: 'Quarks & Electrons',
-        subtitle: 'Elementary Matter Knots',
+        subtitle: 'Free Fermions (Matter) & Bosons (Force Carriers)',
         logBits: 1.2,
         bitsLabel: '~10¹ bits · quantum numbers',
         upkeepWkg: 0,
@@ -180,16 +180,16 @@ export const ALL_RUNGS: RungSpec[] = [
         catalyst: {
             icon: '⚡',
             title: 'Catalyst: Higgs Symmetry Breaking',
-            detail: 'As the early cosmos cools, the Higgs field stiffens—granting massless field ripples rest mass so they can slow down and build structure.'
+            detail: 'As the early cosmos cools, the Higgs boson field stiffens—granting fermion ripples rest mass so they survive rather than racing away massless.'
         },
-        summary: 'Stable, quantized ripples knotted into quantum fields—the smallest confirmed matter building blocks in nature.',
-        glue: 'Higgs coupling & conserved quantum charges',
-        memory: 'Spin, electric charge, flavor & color charge',
+        summary: 'Persistent Fermions—heavy Quarks and light Electrons—agitate freely in thermal chaos while golden Boson wave-packets dart linearly between them carrying forces.',
+        glue: 'Boson exchange (gluons, photons) & Higgs mass',
+        memory: 'Spin-½ fermion charges vs. spin-1 boson modes',
         upkeepDesc: '0 W/kg (protected by charge conservation)',
-        fail: 'Matter–antimatter annihilation into radiation',
+        fail: 'Matter–antimatter annihilation into boson radiation',
         deepDive: [
-            'When enough energy concentrates at one point in the electron or up/down quark field, it snaps into a quantized, persistent ripple—an elementary particle.',
-            'Left massless, every particle would race outward at light speed forever and never clump. Interaction with the background Higgs field acts like cosmic molasses, giving quarks and electrons inertia so structure becomes possible.'
+            'Here the two field families take distinct roles: Fermions (the solid red/green/blue Quarks and white-cyan Electrons) obey Pauli exclusion—they cannot occupy the same state, making solid volume possible. Electrons do not orbit anything yet; they zip freely through hot plasma.',
+            'Bosons (the golden wave-packets darting straight between fermions) are the messengers—photons and gluons tossed back and forth like sparks of momentum that will soon lock free quarks into composite matter.'
         ],
         palette: PALETTES.matter,
     },

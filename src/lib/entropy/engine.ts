@@ -4,22 +4,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import {
-    buildRungBuffers,
-    FILAMENT_SEGMENTS,
-    PARTICLE_COUNT,
-    type RungGeometryBuffers,
-} from './formations';
 import { isolateSubtreeMaterials, setDioramaOpacity, type StageDiorama } from './materials';
 import { buildEarlyDiorama } from './models-early';
 import { buildLateDiorama } from './models-late';
 import type { RungSpec } from './rungs';
-import {
-    FILAMENT_FRAGMENT_SHADER,
-    FILAMENT_VERTEX_SHADER,
-    PARTICLE_FRAGMENT_SHADER,
-    PARTICLE_VERTEX_SHADER,
-} from './shaders';
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
     const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -43,34 +31,30 @@ export class ObservatoryEngine {
     private rimLight: THREE.DirectionalLight | null = null;
     private fillPointLight: THREE.PointLight | null = null;
 
-    private bufferCache = new Map<number, RungGeometryBuffers>();
     private dioramaCache = new Map<number, StageDiorama>();
     private visibleDioramaIds = new Set<number>();
 
-    private particleGeom: THREE.BufferGeometry | null = null;
-    private particleMat: THREE.ShaderMaterial | null = null;
-    private filamentGeom: THREE.BufferGeometry | null = null;
-    private filamentMat: THREE.ShaderMaterial | null = null;
     private shockwaveMesh: THREE.Mesh | null = null;
     private shockwaveMat: THREE.ShaderMaterial | null = null;
     private starMat: THREE.PointsMaterial | null = null;
 
     private activeList: RungSpec[] = [];
-    private boundIdA: number | null = null;
-    private boundIdB: number | null = null;
 
     private currentZ = 0;
     private targetZ = 0;
 
     // 360-degree interactive camera orbit + zoom distance + vertical framing offset
-    private yaw = 0.22;
+    private yaw = 0.08;
     private pitch = 0.16;
-    private targetYaw = 0.22;
+    private targetYaw = 0.08;
     private targetPitch = 0.16;
     private zoomFactor = 1.0;
     private targetZoomFactor = 1.0;
     private stageOffsetY = 0.62;
     private targetStageOffsetY = 0.62;
+    // 1.0 at Stage 1 (Quantum Fields) so camera sits dead-center between top Boson & bottom Fermion fields
+    private fieldCorridorWeight = 1.0;
+    private userHasOrbited = false;
     private autoRotate = true;
     private isDragging = false;
     private dragStartX = 0;
@@ -96,7 +80,7 @@ export class ObservatoryEngine {
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 120);
-        this.camera.position.set(0, -0.18, 9.0);
+        this.camera.position.set(0, 0, 10.2);
         this.rootGroup = new THREE.Group();
         this.solidModelsGroup = new THREE.Group();
         this.rootGroup.add(this.solidModelsGroup);
@@ -136,7 +120,6 @@ export class ObservatoryEngine {
 
         this.initStudioLighting();
         this.initStarfield();
-        this.initAmbientAura(dpr);
         this.initShockwaveRing();
         if (!this.isSoftwareRenderer) {
             this.initPostProcessing();
@@ -147,8 +130,7 @@ export class ObservatoryEngine {
     }
 
     private initStudioLighting() {
-        // 3-point cinema lighting + IBL environment reflections so solid spheres, glass membranes,
-        // chrome platters, and molecular bonds gleam with rich 3D depth (iJEP Studio aesthetic)
+        // 3-point cinema lighting + IBL environment reflections for velvety matte subsurface & glass depth
         const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x161224, 1.15);
         this.scene.add(hemi);
 
@@ -172,15 +154,6 @@ export class ObservatoryEngine {
             roomEnv.dispose();
             pmrem.dispose();
         }
-    }
-
-    private getBuffers(rung: RungSpec): RungGeometryBuffers {
-        let buf = this.bufferCache.get(rung.id);
-        if (!buf) {
-            buf = buildRungBuffers(rung);
-            this.bufferCache.set(rung.id, buf);
-        }
-        return buf;
     }
 
     private getDiorama(rung: RungSpec): StageDiorama {
@@ -219,75 +192,11 @@ export class ObservatoryEngine {
             color: 0x8fb8ff,
             size: 0.08,
             transparent: true,
-            opacity: 0.38,
+            opacity: 0.36,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
         });
         this.scene.add(new THREE.Points(starGeom, this.starMat));
-    }
-
-    private initAmbientAura(dpr: number) {
-        const first = this.getBuffers(this.activeList[0]);
-
-        // Delicate supporting particle field (9,000 ambient quantum/energy sparks around the solid 3D hero models)
-        this.particleGeom = new THREE.BufferGeometry();
-        this.particleGeom.setAttribute('position', first.posAttr);
-        this.particleGeom.setAttribute('aPosB', first.posAttr);
-        this.particleGeom.setAttribute('aColA', first.colAttr);
-        this.particleGeom.setAttribute('aColB', first.colAttr);
-        this.particleGeom.setAttribute('aMetaA', first.metaAttr);
-        this.particleGeom.setAttribute('aMetaB', first.metaAttr);
-        this.particleGeom.setAttribute('aAnchorB', first.anchorAttr);
-        this.particleGeom.setDrawRange(0, this.isSoftwareRenderer ? 3000 : Math.floor(PARTICLE_COUNT / 4));
-        this.particleGeom.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 25);
-
-        this.particleMat = new THREE.ShaderMaterial({
-            vertexShader: PARTICLE_VERTEX_SHADER,
-            fragmentShader: PARTICLE_FRAGMENT_SHADER,
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            uniforms: {
-                uMix: { value: 0 },
-                uTime: { value: 0 },
-                uPixelRatio: { value: dpr },
-                uBaseScale: { value: 14.0 },
-            },
-        });
-
-        const points = new THREE.Points(this.particleGeom, this.particleMat);
-        points.frustumCulled = false;
-        this.rootGroup.add(points);
-
-        // Transition energy filaments (subtle shimmer primarily during morph transitions)
-        this.filamentGeom = new THREE.BufferGeometry();
-        const progArr = new Float32Array(FILAMENT_SEGMENTS * 2);
-        for (let i = 0; i < FILAMENT_SEGMENTS; i++) {
-            progArr[i * 2] = (i % 16) / 16;
-            progArr[i * 2 + 1] = ((i % 16) + 1) / 16;
-        }
-        this.filamentGeom.setAttribute('position', first.linePosAttr);
-        this.filamentGeom.setAttribute('aLinePosB', first.linePosAttr);
-        this.filamentGeom.setAttribute('aLineColA', first.lineColAttr);
-        this.filamentGeom.setAttribute('aLineColB', first.lineColAttr);
-        this.filamentGeom.setAttribute('aLineProgress', new THREE.BufferAttribute(progArr, 1));
-        this.filamentGeom.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 25);
-
-        this.filamentMat = new THREE.ShaderMaterial({
-            vertexShader: FILAMENT_VERTEX_SHADER,
-            fragmentShader: FILAMENT_FRAGMENT_SHADER,
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            uniforms: {
-                uMix: { value: 0 },
-                uTime: { value: 0 },
-            },
-        });
-
-        const lines = new THREE.LineSegments(this.filamentGeom, this.filamentMat);
-        lines.frustumCulled = false;
-        this.rootGroup.add(lines);
     }
 
     private initShockwaveRing() {
@@ -333,7 +242,6 @@ export class ObservatoryEngine {
         const renderPass = new RenderPass(this.scene, this.camera);
         this.composer.addPass(renderPass);
 
-        // Refined high-threshold HDR bloom: highlights emissive cores while keeping solid 3D shading crisp
         this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.36, 0.72);
         this.composer.addPass(this.bloomPass);
 
@@ -359,6 +267,9 @@ export class ObservatoryEngine {
             if (!this.isDragging) return;
             const dx = e.clientX - this.dragStartX;
             const dy = e.clientY - this.dragStartY;
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                this.userHasOrbited = true;
+            }
             this.dragStartX = e.clientX;
             this.dragStartY = e.clientY;
             this.targetYaw += dx * 0.0065;
@@ -378,8 +289,6 @@ export class ObservatoryEngine {
         const clamped = Math.max(0, Math.min(newList.length - 1, newZ));
         this.currentZ = clamped;
         this.targetZ = clamped;
-        this.boundIdA = null;
-        this.boundIdB = null;
         this.dirty = true;
         this.syncMorphAttributes(clamped, performance.now() * 0.001);
     }
@@ -407,9 +316,10 @@ export class ObservatoryEngine {
     }
 
     public resetView() {
-        this.targetYaw = 0.22;
+        this.targetYaw = 0.08;
         this.targetPitch = 0.16;
         this.targetZoomFactor = 1.0;
+        this.userHasOrbited = false;
         this.autoRotate = !this.reducedMotion;
         this.dirty = true;
     }
@@ -427,33 +337,6 @@ export class ObservatoryEngine {
         this.dirty = true;
     }
 
-    private bindRungPair(idxA: number, idxB: number) {
-        if (!this.particleGeom || !this.filamentGeom) return;
-        const rA = this.activeList[idxA];
-        const rB = this.activeList[idxB];
-        if (!rA || !rB) return;
-        if (this.boundIdA === rA.id && this.boundIdB === rB.id) return;
-
-        const bufA = this.getBuffers(rA);
-        const bufB = this.getBuffers(rB);
-
-        this.particleGeom.setAttribute('position', bufA.posAttr);
-        this.particleGeom.setAttribute('aPosB', bufB.posAttr);
-        this.particleGeom.setAttribute('aColA', bufA.colAttr);
-        this.particleGeom.setAttribute('aColB', bufB.colAttr);
-        this.particleGeom.setAttribute('aMetaA', bufA.metaAttr);
-        this.particleGeom.setAttribute('aMetaB', bufB.metaAttr);
-        this.particleGeom.setAttribute('aAnchorB', bufB.anchorAttr);
-
-        this.filamentGeom.setAttribute('position', bufA.linePosAttr);
-        this.filamentGeom.setAttribute('aLinePosB', bufB.linePosAttr);
-        this.filamentGeom.setAttribute('aLineColA', bufA.lineColAttr);
-        this.filamentGeom.setAttribute('aLineColB', bufB.lineColAttr);
-
-        this.boundIdA = rA.id;
-        this.boundIdB = rB.id;
-    }
-
     private syncMorphAttributes(z: number, elapsed: number) {
         if (!this.webglSupported) return;
         const maxIdx = Math.max(0, this.activeList.length - 1);
@@ -462,16 +345,15 @@ export class ObservatoryEngine {
         const idxB = Math.min(maxIdx, idxA + 1);
         const mix = clamped - idxA;
 
-        this.bindRungPair(idxA, idxB);
-
-        if (this.particleMat) this.particleMat.uniforms.uMix.value = mix;
-        if (this.filamentMat) this.filamentMat.uniforms.uMix.value = mix;
-
         const rA = this.activeList[idxA];
         const rB = this.activeList[idxB];
         if (!rA || !rB) return;
 
-        // Update solid 3D dioramas with locked piece-into-whole logarithmic optical zoom!
+        // Dead-center camera framing weight at Stage 1 (Quantum Fields, id === 1) so the top Boson field
+        // sits overhead above the camera and the bottom Fermion field sits below the camera!
+        const interpRungId = rA.id + (rB.id - rA.id) * mix;
+        this.fieldCorridorWeight = smoothstep(0.0, 1.0, Math.max(0, 1.0 - Math.abs(interpRungId - 1.0)));
+
         const nextVisible = new Set<number>();
         const dioA = this.getDiorama(rA);
 
@@ -480,53 +362,72 @@ export class ObservatoryEngine {
             dioA.group.position.set(0, 0, 0);
             dioA.group.scale.setScalar(1.0);
             setDioramaOpacity(dioA.group, 1.0);
-            dioA.update(elapsed, 1.0);
+            dioA.update(elapsed, 1.0, 1.0);
         } else {
             const dioB = this.getDiorama(rB);
-            nextVisible.add(rA.id);
-            nextVisible.add(rB.id);
 
-            // 1. Place Stage B temporarily at identity and advance its animation so moving
-            //    targets (proton in spinning nucleus, nucleotide on DNA, laser track, etc.)
-            //    report their exact live 3D coordinates!
-            dioB.group.visible = true;
-            dioB.group.position.set(0, 0, 0);
-            dioB.group.scale.setScalar(1.0);
-            const fadeB = smoothstep(0.06, 0.72, mix);
-            dioB.update(elapsed, fadeB);
+            if (dioB.handlesIncomingTransition) {
+                // Multi-body physical assembly transition (Stages 1 -> 2 -> 3 -> 4 -> 5 -> 6):
+                // Stage B renders the full multi-constituent binding / covalent cloud hybridization / DNA docking!
+                nextVisible.add(rB.id);
+                dioB.group.position.set(0, 0, 0);
+                dioB.group.scale.setScalar(1.0);
+                setDioramaOpacity(dioB.group, 1.0);
+                dioB.update(elapsed, 1.0, mix);
 
-            // 2. Measure the target constituent piece's live offset inside solidModelsGroup
-            this.solidModelsGroup.updateMatrixWorld(true);
-            this.slotWorldVec.set(0, 0, 0);
-            if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
-                dioB.anchorObject.getWorldPosition(this.slotWorldVec);
-                this.solidModelsGroup.worldToLocal(this.slotWorldVec);
+                // Smooth in-place handoff from Stage A where needed (note: 3 -> 4 shares identical 12-hadron
+                // coordinates at mix = 0 so Stage 4 takes over immediately at 0.002 with zero duplicate shells)
+                if (!(rA.id === 3 && rB.id === 4)) {
+                    const fadeWindow = rA.id === 1 ? 0.36 : rA.id === 2 ? 0.32 : 0.28;
+                    const fadeA = 1.0 - smoothstep(0.0, fadeWindow, mix);
+                    if (fadeA > 0.006) {
+                        nextVisible.add(rA.id);
+                        const shrinkFactor = rA.id === 4 ? 0.42 : rA.id === 5 ? 0.62 : 0.0;
+                        const outScaleA = 1.0 - smoothstep(0.0, 0.34, mix) * shrinkFactor;
+                        dioA.group.position.set(0, 0, 0);
+                        dioA.group.scale.setScalar(outScaleA);
+                        setDioramaOpacity(dioA.group, fadeA);
+                        dioA.update(elapsed, fadeA, 1.0);
+                    }
+                }
+            } else {
+                // Constituent-socket logarithmic optical zoom (Stages 6 -> 7 .. 17 -> 18, and -1 -> 0 -> 1):
+                nextVisible.add(rA.id);
+                nextVisible.add(rB.id);
+
+                dioB.group.visible = true;
+                dioB.group.position.set(0, 0, 0);
+                dioB.group.scale.setScalar(1.0);
+                const fadeB = smoothstep(0.06, 0.72, mix);
+                setDioramaOpacity(dioB.group, fadeB);
+                dioB.update(elapsed, fadeB, 1.0);
+
+                this.solidModelsGroup.updateMatrixWorld(true);
+                this.slotWorldVec.set(0, 0, 0);
+                if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
+                    dioB.anchorObject.getWorldPosition(this.slotWorldVec);
+                    this.solidModelsGroup.worldToLocal(this.slotWorldVec);
+                }
+                const slotScale = Math.max(0.1, Math.min(0.95, dioB.anchorScale ?? 0.17));
+
+                const e = smoothstep(0.0, 1.0, mix);
+                const scaleA = Math.pow(slotScale, e);
+                const scaleB = scaleA / slotScale;
+
+                dioB.group.scale.setScalar(scaleB);
+                dioB.group.position.copy(this.slotWorldVec).multiplyScalar(-(1.0 - e) * scaleB);
+                if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
+                    setDioramaOpacity(dioB.anchorObject, smoothstep(0.64, 0.97, mix));
+                }
+
+                const fadeA = 1.0 - smoothstep(0.56, 0.96, mix);
+                dioA.group.scale.setScalar(scaleA);
+                dioA.group.position.copy(this.slotWorldVec).multiplyScalar(e * scaleB);
+                setDioramaOpacity(dioA.group, fadeA);
+                if (fadeA > 0.01) {
+                    dioA.update(elapsed, fadeA, 1.0);
+                }
             }
-            const slotScale = Math.max(0.1, Math.min(0.95, dioB.anchorScale ?? 0.17));
-
-            // 3. Exact logarithmic zoom locking Stage A onto its constituent seat inside Stage B:
-            //    At all e in [0,1]: posA == posB + slotPos * scaleB  AND  scaleA == slotScale * scaleB
-            const e = smoothstep(0.0, 1.0, mix);
-            const scaleA = Math.pow(slotScale, e);
-            const scaleB = scaleA / slotScale;
-
-            dioB.group.scale.setScalar(scaleB);
-            dioB.group.position.copy(this.slotWorldVec).multiplyScalar(-(1.0 - e) * scaleB);
-            setDioramaOpacity(dioB.group, fadeB);
-            // Keep the single target socket inside Stage B transparent until Stage A arrives in place,
-            // so you see Stage A's internal detail (quarks in the proton, nucleus in the atom, clusters in
-            // the organelle) sitting unobstructed inside Stage B right up until handoff!
-            if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
-                setDioramaOpacity(dioB.anchorObject, smoothstep(0.64, 0.97, mix));
-            }
-
-            // Stage A stays crisp & opaque while shrinking into its exact seat inside Stage B,
-            // then hands off seamlessly to Stage B's native sub-piece over the final stretch
-            const fadeA = 1.0 - smoothstep(0.56, 0.96, mix);
-            dioA.group.scale.setScalar(scaleA);
-            dioA.group.position.copy(this.slotWorldVec).multiplyScalar(e * scaleB);
-            setDioramaOpacity(dioA.group, fadeA);
-            if (fadeA > 0.01) dioA.update(elapsed, fadeA);
         }
 
         // Hide any previously visible dioramas no longer active
@@ -584,10 +485,6 @@ export class ObservatoryEngine {
         this.renderer.setSize(w, h, false);
         this.composer?.setSize(w, h);
         this.bloomPass?.setSize(w, h);
-        if (this.particleMat) {
-            this.particleMat.uniforms.uPixelRatio.value = dpr;
-            this.particleMat.uniforms.uBaseScale.value = w < 640 ? 11.0 : 14.0;
-        }
         this.dirty = true;
     }
 
@@ -622,17 +519,21 @@ export class ObservatoryEngine {
 
             this.syncMorphAttributes(this.currentZ, elapsed);
 
-            if (this.particleMat) this.particleMat.uniforms.uTime.value = elapsed;
-            if (this.filamentMat) this.filamentMat.uniforms.uTime.value = elapsed;
-
             if (this.autoRotate && !this.isDragging) {
-                this.targetYaw += dt * 0.14;
+                // Keep camera spin subtle inside the Quantum Fields corridor, normal 3D turntable on solid stages
+                const rotRate = 0.14 * (1.0 - 0.72 * this.fieldCorridorWeight);
+                this.targetYaw += dt * rotRate;
             }
 
-            const targetY = this.targetYaw + (this.reducedMotion ? 0 : this.pointerNormX * 0.12);
-            const targetP = this.targetPitch + (this.reducedMotion ? 0 : this.pointerNormY * 0.08);
-            this.yaw += (targetY - this.yaw) * Math.min(1, dt * 6.0);
-            this.pitch += (targetP - this.pitch) * Math.min(1, dt * 6.0);
+            const effectiveBasePitch = this.userHasOrbited
+                ? this.targetPitch
+                : this.targetPitch * (1.0 - this.fieldCorridorWeight);
+            const pointerScale = 1.0 - 0.65 * this.fieldCorridorWeight;
+            const targetY = this.targetYaw + (this.reducedMotion ? 0 : this.pointerNormX * 0.12 * pointerScale);
+            const targetP = effectiveBasePitch + (this.reducedMotion ? 0 : this.pointerNormY * 0.08 * pointerScale);
+
+            this.yaw += (targetY - this.yaw) * Math.min(1, dt * 6.5);
+            this.pitch += (targetP - this.pitch) * Math.min(1, dt * 6.5);
             if (Math.abs(targetY - this.yaw) > 0.002 || Math.abs(targetP - this.pitch) > 0.002) {
                 this.dirty = true;
             }
@@ -648,11 +549,13 @@ export class ObservatoryEngine {
             ) {
                 this.dirty = true;
             }
-            this.rootGroup.position.y = this.stageOffsetY;
+
+            // Dead-center vertical alignment on Stage 1 (top Boson field above camera, bottom Fermion field below)
+            this.rootGroup.position.y = this.stageOffsetY * (1.0 - this.fieldCorridorWeight);
 
             const mix = this.currentZ - Math.floor(this.currentZ);
             const baseDist = ((this.camera.userData.baseDist as number) || 10.2) * this.zoomFactor;
-            this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.55;
+            this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.45;
 
             if (!this.reducedMotion && this.shockwaveProgress < 1 && this.shockwaveMesh && this.shockwaveMat) {
                 this.shockwaveProgress = Math.min(1, this.shockwaveProgress + dt * 0.95);

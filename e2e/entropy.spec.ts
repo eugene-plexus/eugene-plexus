@@ -32,6 +32,13 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('#rung-title')).toHaveText('Quantum Fields');
     await captureDesktopShot('s01-fields');
 
+    // Mid-transition z = 0.50 -> Quantum Fields to Quarks & Electrons (steady fields, no v1 background aura)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '0.50';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m00-fields-to-quarks');
+
     // Step 2: Quarks & Electrons (index 1)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
         el.value = '1';
@@ -55,21 +62,28 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     expect(resources.every((origin) => origin === new URL(page.url()).origin)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-    // Continuous fractional scrubbing (pausing mid-transition at z = 2.65 -> Proton flying into Proton #0 of Atom)
+    // Continuous fractional scrubbing (pausing mid-transition at z = 2.55 -> 12 separated quark-filled Protons/Neutrons binding into Atom nucleus)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
-        el.value = '2.65';
+        el.value = '2.55';
         el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await expect(page.locator('#morph-status')).toBeVisible();
-    await expect(page.locator('#morph-status')).toContainText('Mid-Assembly (65%): Protons & Neutrons → Atoms');
+    await expect(page.locator('#morph-status')).toContainText('Mid-Assembly (55%): Protons & Neutrons → Atoms');
     await captureDesktopShot('m01-proton-into-atom');
 
-    // Mid-transition z = 3.62 -> Atom taking its seat as Carbon Atom #0 of Molecule
+    // Mid-transition z = 3.55 -> 15 full Atoms morphing shared covalent electron clouds into Molecule
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
-        el.value = '3.62';
+        el.value = '3.55';
         el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await captureDesktopShot('m02-atom-into-molecule');
+
+    // Mid-transition z = 4.55 -> 38 full multi-atom Molecules swarming & docking into DNA Double Helix
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '4.55';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m02b-molecules-into-dna');
 
     // Mid-transition z = 6.62 -> Organelle slotting into Mitochondrion #0 of Living Cell
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {

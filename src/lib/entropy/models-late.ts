@@ -487,8 +487,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             anchorScale: 0.14,
             update(t) {
                 platterStack.rotation.y = t * 4.5;
-                // Actuator arm seeks rapidly across disk tracks!
-                armPivot.rotation.y = 0.35 + Math.sin(t * 2.7) * 0.22 + Math.sin(t * 7.1) * 0.05;
+                // Smooth actuator arm sweep across disk tracks
+                armPivot.rotation.y = 0.35 + Math.sin(t * 2.1) * 0.22;
             },
         };
     }

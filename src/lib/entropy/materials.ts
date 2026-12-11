@@ -3,15 +3,22 @@ import * as THREE from 'three';
 export interface StageDiorama {
     group: THREE.Group;
     /**
-     * Exact child Object3D inside THIS stage that the PREVIOUS stage physically becomes
-     * when zooming out from (N - 1) -> N (e.g., Proton #0 inside Atom, Atom #0 inside Molecule,
-     * Mitochondrion #0 inside Living Cell, Cell #1 inside Tissue, Person #0's head inside Tribe).
+     * Steady equilibrium Object3D inside THIS stage that the PREVIOUS stage physically becomes
+     * when zooming out from (N - 1) -> N (used for stages 7..18).
      */
     anchorObject?: THREE.Object3D;
     /** Scale of the previous stage relative to this stage when seated at `anchorObject` */
     anchorScale?: number;
-    /** Called every rendered frame while visible (`weight` is 0..1 visibility blend) */
-    update: (time: number, weight: number) => void;
+    /**
+     * When true, THIS diorama renders the entire continuous multi-body physical transition
+     * from Stage (N - 1) at `assemblyMix = 0` to Stage N at `assemblyMix = 1`
+     * (e.g. 12 separated quark-filled Protons binding into an opaque Atomic Nucleus,
+     * 14 full Atoms morphing their electron clouds into shared covalent Molecular bonds,
+     * or 28 full Molecules docking into the DNA Double Helix).
+     */
+    handlesIncomingTransition?: boolean;
+    /** Called every rendered frame while visible (`assemblyMix` is 0..1 incoming assembly progress, 1 at rest) */
+    update: (time: number, weight: number, assemblyMix?: number) => void;
 }
 
 /**
