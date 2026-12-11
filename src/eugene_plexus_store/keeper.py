@@ -738,6 +738,13 @@ class Keeper:
             if len(set(part_ids)) != len(part_ids):
                 raise StoreProblem(400, "Part named twice", "part_ids: name each part once.")
         with self.database.lock:
+            if part_ids is None:
+                # A Gemini client retries `finalize` when its answer was lost: the upload it
+                # finished is its own, and so is the file; say so again. (OpenAI's names the
+                # parts, and completes once.)
+                finished = self._owned_upload(owner, upload_id, pending=False)
+                if finished["status"] == "completed":
+                    return self._upload(finished)
             upload = self._owned_upload(owner, upload_id, pending=True)
             with self._guard:
                 if upload_id in self._assembling or self._part_bytes.get(upload_id):
