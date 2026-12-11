@@ -116,3 +116,27 @@ def test_completing_again_without_parts_answers_with_the_finished_file(
     assert part.status_code == 400 and part.json()["detail"]["title"] == "Upload not pending"
     named = alice.post(f"/v1/uploads/{upload}/complete", json={"partIds": ["part_" + "0" * 24]})
     assert named.status_code == 400
+
+
+def test_completing_again_is_the_files_answer_only_while_the_file_lives(
+    as_owner: Callable[[str], Caller], clock: Clock
+) -> None:
+    """A retried finalize after the file ended or was deleted is the 404 of a missing file,
+    not a 200 for a file the sweep has yet to remove."""
+    alice = as_owner("person:alice")
+    ended = _start(alice, 4)
+    _part(alice, ended, b"abcd")
+    made = alice.post(f"/v1/uploads/{ended}/complete", json={}).json()["file"]
+    assert _patch(alice, made["id"], {"expiresAfterSeconds": 10}).status_code == 200
+    assert alice.post(f"/v1/uploads/{ended}/complete", json={}).status_code == 200
+    clock.advance(11)
+    gone = alice.post(f"/v1/uploads/{ended}/complete", json={})
+    assert gone.status_code == 404, gone.text
+    assert gone.json()["detail"]["detail"].startswith("No such file")
+
+    deleted = _start(alice, 4)
+    _part(alice, deleted, b"abcd")
+    file_id = alice.post(f"/v1/uploads/{deleted}/complete", json={}).json()["file"]["id"]
+    assert alice.delete(f"/v1/files/{file_id}").status_code == 200
+    again = alice.post(f"/v1/uploads/{deleted}/complete", json={})
+    assert again.status_code == 404, again.text
