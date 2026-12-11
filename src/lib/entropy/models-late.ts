@@ -481,16 +481,15 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         // 14: The Internet — Solid Shaded 3D Planet Earth Globe + Glowing City Hubs + Fiber Arcs + Satellites
         const { map, bumpMap } = createProceduralEarthTextures();
         const R = 2.22;
-        const earthMat = new THREE.MeshPhysicalMaterial({
+        const earthMat = new THREE.MeshStandardMaterial({
             map,
             bumpMap,
             bumpScale: 0.06,
-            roughness: 0.34,
-            metalness: 0.12,
-            clearcoat: 0.45,
-            clearcoatRoughness: 0.25,
+            roughness: 0.76,
+            metalness: 0.05,
+            envMapIntensity: 0.25,
             emissive: new THREE.Color(0x0a1e3d),
-            emissiveIntensity: 0.35,
+            emissiveIntensity: 0.38,
             transparent: true,
             opacity: 1.0,
         });
@@ -629,13 +628,13 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         const innerMind = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), innerMindMat);
         crystalGroup.add(innerMind);
 
-        const crystalOuterMat = new THREE.MeshPhysicalMaterial({
+        const crystalOuterMat = new THREE.MeshStandardMaterial({
             color: 0x7cb8ff,
             emissive: 0x2a1b6e,
             emissiveIntensity: 0.32,
-            roughness: 0.06,
-            metalness: 0.12,
-            clearcoat: 1.0,
+            roughness: 0.42,
+            metalness: 0.08,
+            envMapIntensity: 0.3,
             flatShading: true,
             transparent: true,
             opacity: 0.32,

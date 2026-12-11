@@ -7,16 +7,47 @@ export interface StageDiorama {
 }
 
 /**
- * Custom Fresnel translucent shell shader (iJEP-style biological membrane / hadron bag / orbital cloud).
- * Renders a crystal-clear center so interior solid structures (quarks inside a proton, nucleus &
- * organelles inside a cell, core inside an AI crystal) remain sharply visible, while edges glow
- * with rich 3D curvature and rim highlights.
+ * Multi-harmonic non-repeating 3D Brownian thermal/quantum jitter vector.
+ * Uses incommensurate irrational frequencies so motion feels genuinely stochastic and lively
+ * rather than smooth "ping-pong" sinusoidal bobbing.
+ */
+export function brownianOffset(
+    time: number,
+    seed: number,
+    speed = 1.0,
+    amplitude = 0.05,
+    out = new THREE.Vector3(),
+): THREE.Vector3 {
+    const t = time * speed;
+    const s1 = seed * 13.71;
+    const s2 = seed * 29.37;
+    const s3 = seed * 47.83;
+
+    const dx =
+        0.52 * Math.sin(t * 17.3 + s1) +
+        0.31 * Math.cos(t * 31.7 - s2) +
+        0.17 * Math.sin(t * 53.1 + s3);
+    const dy =
+        0.52 * Math.cos(t * 19.9 + s2) +
+        0.31 * Math.sin(t * 37.3 + s3) +
+        0.17 * Math.cos(t * 59.7 - s1);
+    const dz =
+        0.52 * Math.sin(t * 23.1 - s3) +
+        0.31 * Math.cos(t * 41.9 + s1) +
+        0.17 * Math.sin(t * 67.3 + s2);
+
+    return out.set(dx * amplitude, dy * amplitude, dz * amplitude);
+}
+
+/**
+ * Soft matte Fresnel translucent shell shader (no hard white Phong specular hot-spot).
+ * Crystal-clear center with velvety glowing edges for membranes, hadron shells, and quantum fields.
  */
 export function createFresnelShellMaterial(
     hexOrColor: THREE.ColorRepresentation,
-    rimPower = 2.4,
-    baseOpacity = 0.08,
-    rimOpacity = 0.72,
+    rimPower = 2.3,
+    baseOpacity = 0.07,
+    rimOpacity = 0.68,
 ): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
         transparent: true,
@@ -53,21 +84,18 @@ export function createFresnelShellMaterial(
             void main() {
                 float ndv = clamp(dot(normalize(vNormalW), normalize(vViewDir)), 0.0, 1.0);
                 float fresnel = pow(1.0 - ndv, uRimPower);
-                // Subtle top-left studio specular glint
-                vec3 keyDir = normalize(vec3(0.55, 0.75, 0.45));
-                vec3 halfVec = normalize(keyDir + normalize(vViewDir));
-                float spec = pow(max(dot(normalize(vNormalW), halfVec), 0.0), 28.0);
 
-                vec3 col = uColor * (0.85 + 0.45 * fresnel) * uPulse + vec3(1.0) * (spec * 0.55);
-                float alpha = (uBaseOpacity + fresnel * uRimOpacity + spec * 0.25) * uFade;
-                gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+                vec3 col = uColor * (0.82 + 0.42 * fresnel) * uPulse;
+                float alpha = (uBaseOpacity + fresnel * uRimOpacity) * uFade;
+                gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
             }
         `,
     });
 }
 
 /**
- * Animated plasma / subsurface-lit solid sphere shader for elementary particles (Quarks, Stars, Hearth Fire).
+ * Velvety subsurface-lit energy orb shader for Quarks, Stars, and Hearth Flame
+ * (zero plastic Phong white specular glare—pure inner plasma turbulence + soft rim wrap).
  */
 export function createPlasmaOrbMaterial(
     coreColor: THREE.ColorRepresentation,
@@ -106,56 +134,58 @@ export function createPlasmaOrbMaterial(
                 vec3 n = normalize(vNormalW);
                 vec3 v = normalize(vViewDir);
                 float ndv = clamp(dot(n, v), 0.0, 1.0);
-                float fresnel = pow(1.0 - ndv, 2.0);
+                float fresnel = pow(1.0 - ndv, 2.1);
 
-                // Animated 3D surface turbulence bands
-                vec3 p = vLocalPos * 3.2;
-                float band = 0.5 + 0.5 * sin(p.x * 2.4 + uTime * 2.6 + cos(p.y * 2.7 - uTime * 2.1) + sin(p.z * 2.5 + uTime * 1.7));
+                // Fast 3D internal plasma turbulence
+                vec3 p = vLocalPos * 3.8;
+                float band = 0.5 + 0.5 * sin(p.x * 2.6 + uTime * 4.2 + cos(p.y * 2.9 - uTime * 3.5) + sin(p.z * 2.7 + uTime * 3.1));
 
-                vec3 keyDir = normalize(vec3(0.5, 0.8, 0.6));
-                float diff = 0.35 + 0.65 * max(dot(n, keyDir), 0.0);
-                float spec = pow(max(dot(reflect(-keyDir, n), v), 0.0), 22.0);
+                // Soft subsurface wrap diffuse (no glossy white specular dot!)
+                vec3 keyDir = normalize(vec3(0.45, 0.75, 0.55));
+                float wrapDiff = 0.52 + 0.48 * clamp((dot(n, keyDir) + 0.45) / 1.45, 0.0, 1.0);
 
-                vec3 base = mix(uCoreColor, uRimColor, clamp(fresnel * 0.75 + band * 0.28, 0.0, 1.0));
-                vec3 finalCol = base * (diff * 0.85 + 0.45) + uRimColor * (fresnel * 0.55) + vec3(1.0) * (spec * 0.48);
+                vec3 base = mix(uCoreColor, uRimColor, clamp(fresnel * 0.65 + band * 0.26, 0.0, 1.0));
+                vec3 finalCol = base * wrapDiff + uRimColor * (fresnel * 0.35);
                 gl_FragColor = vec4(finalCol, uFade);
             }
         `,
     });
 }
 
-/** Glossy tactile ceramic / molecular / subsurface PBR material (iJEP structural biology aesthetic) */
+/**
+ * Velvety matte / soft-clay biological & molecular PBR material (iJEP subsurface look, zero plastic Phong glare).
+ */
 export function createBioSolidMaterial(
     color: THREE.ColorRepresentation,
     emissive: THREE.ColorRepresentation = 0x000000,
-    emissiveIntensity = 0.18,
-    roughness = 0.24,
-): THREE.MeshPhysicalMaterial {
-    return new THREE.MeshPhysicalMaterial({
-        color,
-        emissive,
-        emissiveIntensity,
-        roughness,
-        metalness: 0.06,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.2,
-        transparent: true,
-        opacity: 1.0,
-    });
-}
-
-/** Metallic silicon / chrome / precision hardware PBR material */
-export function createHardwareMaterial(
-    color: THREE.ColorRepresentation,
-    metalness = 0.85,
-    roughness = 0.18,
-    emissive: THREE.ColorRepresentation = 0x000000,
-    emissiveIntensity = 0.1,
+    emissiveIntensity = 0.22,
+    roughness = 0.74,
 ): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
         color,
-        metalness,
-        roughness,
+        emissive,
+        emissiveIntensity,
+        roughness: Math.max(0.58, roughness),
+        metalness: 0.03,
+        envMapIntensity: 0.28,
+        transparent: true,
+        opacity: 1.0,
+    });
+}
+
+/** Satin-anodized hardware material (softened reflections so metal reads tactile, not mirror-glare) */
+export function createHardwareMaterial(
+    color: THREE.ColorRepresentation,
+    metalness = 0.62,
+    roughness = 0.44,
+    emissive: THREE.ColorRepresentation = 0x000000,
+    emissiveIntensity = 0.14,
+): THREE.MeshStandardMaterial {
+    return new THREE.MeshStandardMaterial({
+        color,
+        metalness: Math.min(0.72, metalness),
+        roughness: Math.max(0.36, roughness),
+        envMapIntensity: 0.42,
         emissive,
         emissiveIntensity,
         transparent: true,
@@ -163,7 +193,7 @@ export function createHardwareMaterial(
     });
 }
 
-/** Helper to recursively fade all materials inside a StageDiorama group during cross-scale transitions */
+/** Recursively fade all materials inside a StageDiorama group during cross-scale transitions */
 export function setDioramaOpacity(group: THREE.Group, fade: number) {
     const clamped = Math.max(0, Math.min(1, fade));
     group.visible = clamped > 0.005;
@@ -172,6 +202,18 @@ export function setDioramaOpacity(group: THREE.Group, fade: number) {
     group.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.material) return;
+        const pts = obj as THREE.Points;
+        if (pts.isPoints) {
+            const pm = pts.material as THREE.ShaderMaterial | THREE.PointsMaterial;
+            if ((pm as THREE.ShaderMaterial).isShaderMaterial && (pm as THREE.ShaderMaterial).uniforms?.uFade) {
+                (pm as THREE.ShaderMaterial).uniforms.uFade.value = clamped;
+            } else {
+                if (pm.userData.baseOpacity === undefined) pm.userData.baseOpacity = pm.opacity;
+                pm.transparent = true;
+                pm.opacity = (pm.userData.baseOpacity as number) * clamped;
+            }
+            return;
+        }
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
             const sm = m as THREE.ShaderMaterial;
@@ -183,7 +225,6 @@ export function setDioramaOpacity(group: THREE.Group, fade: number) {
                 }
                 m.transparent = true;
                 m.opacity = (m.userData.baseOpacity as number) * clamped;
-                // Keep depthWrite active when mostly opaque so solid 3D occlusion looks crisp!
                 if (!m.userData.keepDepthWriteOff) {
                     m.depthWrite = clamped > 0.45 && (m.userData.baseOpacity as number) > 0.85;
                 }
@@ -192,7 +233,17 @@ export function setDioramaOpacity(group: THREE.Group, fade: number) {
     });
 }
 
-/** Helper to build a smooth 3D cylinder rod between two 3D points (covalent bonds, gluon tubes, struts) */
+/** Update an existing cylinder mesh to connect two moving 3D endpoints (for live Brownian bonds & gluon tubes!) */
+export function updateBondCylinder(mesh: THREE.Mesh, pA: THREE.Vector3, pB: THREE.Vector3) {
+    const dir = new THREE.Vector3().subVectors(pB, pA);
+    const len = Math.max(0.001, dir.length());
+    mesh.position.copy(pA).add(pB).multiplyScalar(0.5);
+    const baseLen = (mesh.userData.baseLen as number) || 1;
+    mesh.scale.set(1, len / baseLen, 1);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.divideScalar(len));
+}
+
+/** Build a smooth 3D cylinder rod between two 3D points */
 export function createBondCylinder(
     pA: THREE.Vector3,
     pB: THREE.Vector3,
@@ -201,10 +252,11 @@ export function createBondCylinder(
     radialSegments = 14,
 ): THREE.Mesh {
     const dir = new THREE.Vector3().subVectors(pB, pA);
-    const len = dir.length();
+    const len = Math.max(0.001, dir.length());
     const geom = new THREE.CylinderGeometry(radius, radius, len, radialSegments, 1);
     const mesh = new THREE.Mesh(geom, material);
+    mesh.userData.baseLen = len;
     mesh.position.copy(pA).add(pB).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.divideScalar(len));
     return mesh;
 }

@@ -90,6 +90,22 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('#hud-upkeep')).toHaveClass(/is-ignited/);
     await captureDesktopShot('s06-dna');
 
+    // Step 7: Organelles (index 6)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '6';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#rung-title')).toHaveText('Organelles');
+    await captureDesktopShot('s06b-organelles');
+
+    // Verify Hide Card toggle on the bottom dock and camera zoom buttons
+    await page.locator('#btn-toggle-dock').click();
+    await expect(page.locator('#story-panel')).toBeHidden();
+    await page.locator('#btn-zoom-out').click();
+    await page.locator('#btn-reset-cam').click();
+    await page.locator('#btn-toggle-dock').click();
+    await expect(page.locator('#story-panel')).toBeVisible();
+
     // Step 14: The Internet (index 13)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
         el.value = '13';

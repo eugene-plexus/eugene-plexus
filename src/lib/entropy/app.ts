@@ -26,6 +26,10 @@ export function initObservatoryApp() {
     const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement;
     const soundLabel = document.getElementById('lbl-sound') as HTMLElement;
     const cinemaBtn = document.getElementById('btn-cinema') as HTMLButtonElement;
+    const dockToggleBtn = document.getElementById('btn-toggle-dock') as HTMLButtonElement;
+    const dockToggleLbl = document.getElementById('lbl-toggle-dock') as HTMLElement;
+    const zoomInBtn = document.getElementById('btn-zoom-in') as HTMLButtonElement;
+    const zoomOutBtn = document.getElementById('btn-zoom-out') as HTMLButtonElement;
     const resetCamBtn = document.getElementById('btn-reset-cam') as HTMLButtonElement;
 
     const eraLabelEl = document.getElementById('hud-era') as HTMLElement;
@@ -362,12 +366,16 @@ export function initObservatoryApp() {
     window.addEventListener('pointerup', finishScrub);
     slider.addEventListener('change', finishScrub);
 
-    // Mouse wheel zooming across organizational scale (like Scale of the Universe!)
+    // Mouse wheel: Ctrl/Shift+Wheel zooms camera distance; plain Wheel scrubs stages
     window.addEventListener(
         'wheel',
         (e: WheelEvent) => {
             if (isDeepDiveOpen && deepDiveDrawer.contains(e.target as Node)) return;
             e.preventDefault();
+            if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                engine.adjustZoom(e.deltaY > 0 ? 1.09 : 0.92);
+                return;
+            }
             setAutoJourney(false);
             const step = Math.max(-0.45, Math.min(0.45, e.deltaY * 0.0018));
             const next = Math.max(0, Math.min(activeList.length - 1, engine.getCurrentZ() + step));
@@ -430,11 +438,17 @@ export function initObservatoryApp() {
         isCinemaMode = !isCinemaMode;
         cinemaBtn.setAttribute('aria-pressed', String(isCinemaMode));
         cinemaBtn.classList.toggle('is-active', isCinemaMode);
+        dockToggleBtn.setAttribute('aria-expanded', String(!isCinemaMode));
+        dockToggleLbl.textContent = isCinemaMode ? '▴ Show Card' : '▾ Hide Card';
         bottomDock.classList.toggle('is-cinema', isCinemaMode);
         catalystBanner.classList.toggle('is-cinema-hidden', isCinemaMode);
+        engine.setCardHidden(isCinemaMode);
     }
 
     cinemaBtn.addEventListener('click', toggleCinemaMode);
+    dockToggleBtn.addEventListener('click', toggleCinemaMode);
+    zoomInBtn.addEventListener('click', () => engine.adjustZoom(0.84));
+    zoomOutBtn.addEventListener('click', () => engine.adjustZoom(1.19));
     resetCamBtn.addEventListener('click', () => engine.resetView());
 
     deepDiveBtn.addEventListener('click', () => {

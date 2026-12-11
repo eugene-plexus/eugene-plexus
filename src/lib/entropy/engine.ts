@@ -62,11 +62,15 @@ export class ObservatoryEngine {
     private currentZ = 0;
     private targetZ = 0;
 
-    // 360-degree interactive camera orbit + subtle pointer parallax
+    // 360-degree interactive camera orbit + zoom distance + vertical framing offset
     private yaw = 0.22;
     private pitch = 0.16;
     private targetYaw = 0.22;
     private targetPitch = 0.16;
+    private zoomFactor = 1.0;
+    private targetZoomFactor = 1.0;
+    private stageOffsetY = 0.62;
+    private targetStageOffsetY = 0.62;
     private autoRotate = true;
     private isDragging = false;
     private dragStartX = 0;
@@ -144,18 +148,18 @@ export class ObservatoryEngine {
     private initStudioLighting() {
         // 3-point cinema lighting + IBL environment reflections so solid spheres, glass membranes,
         // chrome platters, and molecular bonds gleam with rich 3D depth (iJEP Studio aesthetic)
-        const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x161224, 0.95);
+        const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x161224, 1.15);
         this.scene.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+        const keyLight = new THREE.DirectionalLight(0xf4f8ff, 1.35);
         keyLight.position.set(5.5, 7.5, 6.5);
         this.scene.add(keyLight);
 
-        this.rimLight = new THREE.DirectionalLight(0x56c4ff, 1.65);
+        this.rimLight = new THREE.DirectionalLight(0x56c4ff, 1.25);
         this.rimLight.position.set(-6.0, 3.5, -5.5);
         this.scene.add(this.rimLight);
 
-        this.fillPointLight = new THREE.PointLight(0xffcf70, 1.2, 16);
+        this.fillPointLight = new THREE.PointLight(0xffcf70, 0.95, 16);
         this.fillPointLight.position.set(0, 0.4, 2.6);
         this.scene.add(this.fillPointLight);
 
@@ -401,7 +405,21 @@ export class ObservatoryEngine {
     public resetView() {
         this.targetYaw = 0.22;
         this.targetPitch = 0.16;
+        this.targetZoomFactor = 1.0;
         this.autoRotate = !this.reducedMotion;
+        this.dirty = true;
+    }
+
+    /** Adjust camera distance multiplier (< 1 zooms closer, > 1 zooms back from the model) */
+    public adjustZoom(deltaFactor: number): number {
+        this.targetZoomFactor = Math.max(0.48, Math.min(2.35, this.targetZoomFactor * deltaFactor));
+        this.dirty = true;
+        return this.targetZoomFactor;
+    }
+
+    /** Shift 3D model upward when bottom info card is open so the card never blocks it */
+    public setCardHidden(hidden: boolean) {
+        this.targetStageOffsetY = hidden ? 0.05 : 0.62;
         this.dirty = true;
     }
 
@@ -522,9 +540,9 @@ export class ObservatoryEngine {
         const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
         this.camera.aspect = w / h;
-        const portraitBoost = w < 640 ? 1.34 : 1.0;
-        this.camera.userData.baseDist = 8.9 * portraitBoost;
-        this.camera.position.y = w < 640 ? -0.14 : -0.22;
+        const portraitBoost = w < 640 ? 1.38 : 1.0;
+        this.camera.userData.baseDist = 10.2 * portraitBoost;
+        this.camera.position.y = 0;
         this.camera.updateProjectionMatrix();
 
         if (!this.renderer) return;
@@ -588,8 +606,18 @@ export class ObservatoryEngine {
             this.rootGroup.rotation.y = this.yaw;
             this.rootGroup.rotation.x = this.pitch;
 
+            this.zoomFactor += (this.targetZoomFactor - this.zoomFactor) * Math.min(1, dt * 8.0);
+            this.stageOffsetY += (this.targetStageOffsetY - this.stageOffsetY) * Math.min(1, dt * 8.0);
+            if (
+                Math.abs(this.targetZoomFactor - this.zoomFactor) > 0.002 ||
+                Math.abs(this.targetStageOffsetY - this.stageOffsetY) > 0.002
+            ) {
+                this.dirty = true;
+            }
+            this.rootGroup.position.y = this.stageOffsetY;
+
             const mix = this.currentZ - Math.floor(this.currentZ);
-            const baseDist = (this.camera.userData.baseDist as number) || 8.9;
+            const baseDist = ((this.camera.userData.baseDist as number) || 10.2) * this.zoomFactor;
             this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.55;
 
             if (!this.reducedMotion && this.shockwaveProgress < 1 && this.shockwaveMesh && this.shockwaveMat) {
