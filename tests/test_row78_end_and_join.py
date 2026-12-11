@@ -1,0 +1,92 @@
+"""Row 78: the end of a file changes, and an upload completes without naming its parts.
+
+Both serve the gateway's Gemini door: a cached content keeps its name when its ttl is
+patched, and a Gemini resumable upload's client never sees a part id.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from .conftest import Caller, Clock
+
+
+def _start(caller: Caller, size: int) -> str:
+    made = caller.post(
+        "/v1/uploads",
+        json={"filename": "big.bin", "purpose": "user_data", "bytes": size},
+    )
+    assert made.status_code == 201, made.text
+    return str(made.json()["id"])
+
+
+def _part(caller: Caller, upload: str, data: bytes) -> None:
+    added = caller.post(
+        f"/v1/uploads/{upload}/parts",
+        content=data,
+        headers={**caller.headers, "Content-Type": "application/octet-stream"},
+    )
+    assert added.status_code == 201, added.text
+
+
+def _patch(caller: Caller, file_id: str, body: dict) -> object:
+    return caller.client.patch(f"/v1/files/{file_id}", json=body, headers=caller.headers)
+
+
+def test_an_upload_completes_without_naming_its_parts_and_joins_them_in_order(
+    as_owner: Callable[[str], Caller],
+) -> None:
+    alice = as_owner("person:alice")
+    pieces = [b"first-" * 100, b"second-" * 100, b"third"]
+    upload = _start(alice, sum(len(p) for p in pieces))
+    for piece in pieces:
+        _part(alice, upload, piece)
+    done = alice.post(f"/v1/uploads/{upload}/complete", json={})
+    assert done.status_code == 200, done.text
+    file_id = done.json()["file"]["id"]
+    assert alice.get(f"/v1/files/{file_id}/content").content == b"".join(pieces)
+
+
+def test_completing_without_parts_still_refuses_an_upload_with_none(
+    as_owner: Callable[[str], Caller],
+) -> None:
+    alice = as_owner("person:alice")
+    upload = _start(alice, 5)
+    refused = alice.post(f"/v1/uploads/{upload}/complete", json={})
+    assert refused.status_code == 400
+    assert "part" in refused.json()["detail"]["detail"].lower()
+
+
+def test_the_owner_changes_a_files_end_and_nobody_else_can(
+    as_owner: Callable[[str], Caller], clock: Clock
+) -> None:
+    alice = as_owner("person:alice")
+    bob = as_owner("person:bob")
+    kept = alice.upload(b"cache", expiresAfterSeconds=10).json()
+    assert kept["expiresAt"] == kept["createdAt"] + 10
+
+    longer = _patch(alice, kept["id"], {"expiresAfterSeconds": 100})
+    assert longer.status_code == 200, longer.text
+    now = int(clock.now)
+    assert longer.json()["expiresAt"] == now + 100
+    assert longer.json()["id"] == kept["id"]
+    clock.advance(50)
+    assert alice.get(f"/v1/files/{kept['id']}").status_code == 200
+
+    # Another owner's file is the 404 of one that does not exist.
+    mine = _patch(bob, kept["id"], {"expiresAfterSeconds": 5})
+    none = _patch(bob, "file-" + "0" * 24, {"expiresAfterSeconds": 5})
+    assert mine.status_code == none.status_code == 404
+    assert alice.get(f"/v1/files/{kept['id']}").json()["expiresAt"] == now + 100
+
+    # A file with no end can be given one, and the bounds are the upload's.
+    forever = alice.upload(b"kept").json()
+    assert "expiresAt" not in forever
+    assert _patch(alice, forever["id"], {"expiresAfterSeconds": 60}).status_code == 200
+    for bad in (0, 2592001, "soon", None):
+        assert _patch(alice, forever["id"], {"expiresAfterSeconds": bad}).status_code == 400
+    assert _patch(alice, forever["id"], {}).status_code == 400
+
+    # An ended file cannot be revived.
+    clock.advance(500)
+    assert _patch(alice, kept["id"], {"expiresAfterSeconds": 100}).status_code == 404

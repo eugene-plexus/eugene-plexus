@@ -127,6 +127,17 @@ async def get_file(request: Request, file_id: str, caller: Caller = Depends(requ
     return await _call(_keeper(request).get_file, caller.owner, file_id)
 
 
+@router.patch("/v1/files/{file_id}")
+async def set_file_end(
+    request: Request, file_id: str, caller: Caller = Depends(require_owner)
+) -> Any:
+    body = await _json(request)
+    seconds = body.get("expiresAfterSeconds")
+    if isinstance(seconds, bool) or not isinstance(seconds, int):
+        raise problem(400, "Bad field", "expiresAfterSeconds: required, a whole number.")
+    return await _call(_keeper(request).set_file_end, caller.owner, file_id, seconds)
+
+
 @router.delete("/v1/files/{file_id}")
 async def delete_file(
     request: Request, file_id: str, caller: Caller = Depends(require_owner)
@@ -185,7 +196,10 @@ async def complete_upload(
     async with _admitted(request, caller.owner):
         body = await _json(request)
         parts = body.get("partIds")
-        if not isinstance(parts, list) or not all(isinstance(p, str) for p in parts):
+        # Left out: every part, in the order added (the Gemini resumable upload).
+        if parts is not None and (
+            not isinstance(parts, list) or not all(isinstance(p, str) for p in parts)
+        ):
             raise problem(400, "Bad parts", "partIds: a list of part ids, in order.")
         return await _call(
             keeper.complete_upload,
