@@ -32,6 +32,29 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('#rung-title')).toHaveText('Quantum Fields');
     await captureDesktopShot('s01-fields');
 
+    // Verify exact horizontal alignment between slider thumb stops and track-pip dots across the entire bar
+    const pipAlignmentDelta = await page.evaluate(() => {
+        const sliderEl = document.getElementById('z-slider')!;
+        const sRect = sliderEl.getBoundingClientRect();
+        const dots = Array.from(document.querySelectorAll<HTMLElement>('.track-pip .pip-dot'));
+        const thumbRadius = 10; // 20px slider thumb
+        return dots.reduce((maxErr, dot, idx) => {
+            const dRect = dot.getBoundingClientRect();
+            const dotCenterX = dRect.left + dRect.width / 2;
+            const expectedThumbCenterX = sRect.left + thumbRadius + (idx / (dots.length - 1)) * (sRect.width - thumbRadius * 2);
+            return Math.max(maxErr, Math.abs(dotCenterX - expectedThumbCenterX));
+        }, 0);
+    });
+    expect(pipAlignmentDelta).toBeLessThanOrEqual(1.5);
+
+    // Verify 5 discrete mouse-wheel notches land dead-on finished Stage 2 (z = 1.000, not mid-assembly)
+    for (let click = 0; click < 5; click++) {
+        await page.mouse.wheel(0, 100);
+    }
+    await expect.poll(async () => Number.parseFloat(await page.locator('#z-slider').inputValue())).toBeCloseTo(1.0, 2);
+    await expect(page.locator('#morph-status')).toBeHidden();
+    await expect(page.locator('#rung-title')).toHaveText('Quarks & Electrons');
+
     // Mid-transition z = 0.50 -> Quantum Fields to Quarks & Electrons (steady fields, no v1 background aura)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
         el.value = '0.50';

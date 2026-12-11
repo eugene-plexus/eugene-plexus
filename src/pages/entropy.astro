@@ -815,7 +815,9 @@ import '@fontsource/ibm-plex-mono/600.css';
       .z-slider {
         -webkit-appearance: none;
         appearance: none;
+        display: block;
         width: 100%;
+        margin: 0;
         height: 6px;
         border-radius: 999px;
         background: linear-gradient(
@@ -854,26 +856,42 @@ import '@fontsource/ibm-plex-mono/600.css';
         cursor: grab;
       }
 
+      /* Slider thumb is 20px wide (center travels from 10px to W - 10px).
+         Each pip is 12px wide (half = 6px) inside a 4px-padded flex row (4px + 6px = 10px!),
+         locking every pip center to the exact sub-pixel center of the slider thumb at that step. */
       .track-nodes {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
+        width: 100%;
         padding: 0 4px;
+        margin: 0;
       }
 
       :global(.track-pip) {
         appearance: none;
         background: transparent;
         border: 0;
-        padding: 4px 1px;
-        min-width: 0;
-        flex: 1 1 0;
+        padding: 4px 0;
+        margin: 0;
+        width: 12px;
+        flex: 0 0 12px;
+        overflow: visible;
         cursor: pointer;
         display: inline-flex;
         flex-direction: column;
         align-items: center;
         gap: 2px;
         position: relative;
+      }
+
+      :global(.track-pip::before) {
+        content: '';
+        position: absolute;
+        top: -2px;
+        bottom: -2px;
+        left: -5px;
+        right: -5px;
       }
 
       :global(.pip-dot) {

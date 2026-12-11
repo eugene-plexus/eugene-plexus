@@ -307,6 +307,10 @@ export class ObservatoryEngine {
         return this.currentZ;
     }
 
+    public getTargetZ(): number {
+        return this.targetZ;
+    }
+
     public triggerCatalystPulse(hexColor: string) {
         this.shockwaveProgress = 0;
         this.dirty = true;

@@ -367,6 +367,9 @@ export function initObservatoryApp() {
     slider.addEventListener('change', finishScrub);
 
     // Mouse wheel: Ctrl/Shift+Wheel zooms camera distance; plain Wheel scrubs stages
+    const WHEEL_SUBSTEPS = 5; // 5 clean sub-steps per stage (0.00, 0.20, 0.40, 0.60, 0.80, 1.00)
+    let trackpadSnapTimer = 0;
+
     window.addEventListener(
         'wheel',
         (e: WheelEvent) => {
@@ -376,23 +379,54 @@ export function initObservatoryApp() {
                 engine.adjustZoom(e.deltaY > 0 ? 1.09 : 0.92);
                 return;
             }
+            if (e.deltaY === 0) return;
             setAutoJourney(false);
-            const step = Math.max(-0.45, Math.min(0.45, e.deltaY * 0.0018));
-            const next = Math.max(0, Math.min(activeList.length - 1, engine.getCurrentZ() + step));
+
+            const maxIdx = activeList.length - 1;
+            const curTarget = engine.getTargetZ();
+
+            // Discrete mouse wheel detent: step on an exact 1/5-stage (0.20) quantized lattice
+            // so every 5th notch lands dead-on each finished stage (0.00, 1.00, 2.00, ..., 14.00)!
+            const isDiscreteWheel = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 40;
+            if (isDiscreteWheel) {
+                if (trackpadSnapTimer) {
+                    window.clearTimeout(trackpadSnapTimer);
+                    trackpadSnapTimer = 0;
+                }
+                const ticks = curTarget * WHEEL_SUBSTEPS;
+                const nextTick = e.deltaY > 0
+                    ? Math.floor(ticks + 0.001) + 1
+                    : Math.ceil(ticks - 0.001) - 1;
+                const next = Math.max(0, Math.min(maxIdx, nextTick / WHEEL_SUBSTEPS));
+                engine.setTargetZ(next, false);
+                return;
+            }
+
+            // Smooth trackpad gesture: continuous scrubbing + gentle magnetic snap when pausing near a finished stage
+            const next = Math.max(0, Math.min(maxIdx, curTarget + e.deltaY * 0.002));
             engine.setTargetZ(next, false);
+            if (trackpadSnapTimer) window.clearTimeout(trackpadSnapTimer);
+            trackpadSnapTimer = window.setTimeout(() => {
+                trackpadSnapTimer = 0;
+                const settled = engine.getTargetZ();
+                const nearest = Math.round(settled);
+                if (Math.abs(settled - nearest) <= 0.09) {
+                    engine.setTargetZ(nearest, false);
+                }
+            }, 140);
         },
         { passive: false },
     );
 
     prevBtn.addEventListener('click', () => {
         setAutoJourney(false);
-        const cur = Math.round(engine.getCurrentZ());
+        const cur = Math.round(engine.getTargetZ());
         engine.setTargetZ(Math.max(0, cur - 1), false);
     });
 
     nextBtn.addEventListener('click', () => {
         setAutoJourney(false);
-        const cur = Math.round(engine.getCurrentZ());
+        const cur = Math.round(engine.getTargetZ());
         engine.setTargetZ(Math.min(activeList.length - 1, cur + 1), false);
     });
 
