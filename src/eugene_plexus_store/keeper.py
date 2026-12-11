@@ -744,6 +744,9 @@ class Keeper:
                 # parts, and completes once.)
                 finished = self._owned_upload(owner, upload_id, pending=False)
                 if finished["status"] == "completed":
+                    # Only while the file lives: one that ended (before the sweep) or was
+                    # deleted is the 404 of a file that is not there.
+                    self._owned_file(owner, finished["file_id"])
                     return self._upload(finished)
             upload = self._owned_upload(owner, upload_id, pending=True)
             with self._guard:
