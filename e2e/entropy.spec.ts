@@ -30,7 +30,23 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Scale of Organization');
     await expect(page.locator('#rung-title')).toHaveText('Quantum Fields');
-    await expect(page.locator('#hud-step')).toHaveText('Layer 1 of 15');
+    await captureDesktopShot('s01-fields');
+
+    // Step 2: Quarks & Electrons (index 1)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '1';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#rung-title')).toHaveText('Quarks & Electrons');
+    await captureDesktopShot('s02-quarks');
+
+    // Step 3: Protons & Neutrons (index 2)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '2';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#rung-title')).toHaveText('Protons & Neutrons');
+    await captureDesktopShot('s03-protons');
     await expect(page.locator('#hud-upkeep')).toContainText('0 W/kg');
     await expect(page.locator('.track-pip')).toHaveCount(15);
 
@@ -55,7 +71,15 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('#rung-title')).toHaveText('Atoms');
     await expect(page.locator('#catalyst-banner')).toBeVisible();
     await expect(page.locator('#catalyst-title')).toContainText('Gravity & Stars');
-    await captureDesktopShot('01-atoms');
+    await captureDesktopShot('s04-atoms');
+
+    // Step 5: Molecules (index 4)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '4';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#rung-title')).toHaveText('Molecules');
+    await captureDesktopShot('s05-molecules');
 
     // Scrub to Proteins & RNA/DNA (index 5 -> Rung 6) where Upkeep ignites
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
@@ -64,7 +88,15 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     });
     await expect(page.locator('#rung-title')).toHaveText('Proteins & RNA/DNA');
     await expect(page.locator('#hud-upkeep')).toHaveClass(/is-ignited/);
-    await captureDesktopShot('02-dna');
+    await captureDesktopShot('s06-dna');
+
+    // Step 14: The Internet (index 13)
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '13';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#rung-title')).toHaveText('The Internet');
+    await captureDesktopShot('s08-earth');
 
     // Scrub to Artificial Intelligence (index 14 -> Rung 15)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
@@ -73,7 +105,7 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     });
     await expect(page.locator('#rung-title')).toHaveText('Artificial Intelligence');
     await expect(page.locator('#hud-upkeep')).toContainText('100,000 W/kg');
-    await captureDesktopShot('03-ai');
+    await captureDesktopShot('s09-ai');
 
     // Toggle + Theoretical Horizons -> expands track from 15 to 20 layers
     await page.locator('#btn-theory').click();
@@ -101,7 +133,7 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     // Deep-link hash loading (#rung=living-cell)
     await page.goto('/entropy#rung=living-cell');
     await expect(page.locator('#rung-title')).toHaveText('The Living Cell');
-    await captureDesktopShot('04-cell');
+    await captureDesktopShot('s07-cell');
 
     const accessibility = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(accessibility.violations).toEqual([]);

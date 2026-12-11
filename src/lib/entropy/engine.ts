@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -9,13 +10,21 @@ import {
     PARTICLE_COUNT,
     type RungGeometryBuffers,
 } from './formations';
-import { ALL_RUNGS, type RungSpec } from './rungs';
+import { setDioramaOpacity, type StageDiorama } from './materials';
+import { buildEarlyDiorama } from './models-early';
+import { buildLateDiorama } from './models-late';
+import type { RungSpec } from './rungs';
 import {
     FILAMENT_FRAGMENT_SHADER,
     FILAMENT_VERTEX_SHADER,
     PARTICLE_FRAGMENT_SHADER,
     PARTICLE_VERTEX_SHADER,
 } from './shaders';
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+}
 
 export class ObservatoryEngine {
     public readonly webglSupported: boolean = false;
@@ -24,11 +33,20 @@ export class ObservatoryEngine {
     private renderer: THREE.WebGLRenderer | null = null;
     private composer: EffectComposer | null = null;
     private bloomPass: UnrealBloomPass | null = null;
+    private pmremTarget: THREE.WebGLRenderTarget | null = null;
+
     private scene: THREE.Scene;
     private camera: THREE.PerspectiveCamera;
     private rootGroup: THREE.Group;
+    private solidModelsGroup: THREE.Group;
+
+    private rimLight: THREE.DirectionalLight | null = null;
+    private fillPointLight: THREE.PointLight | null = null;
 
     private bufferCache = new Map<number, RungGeometryBuffers>();
+    private dioramaCache = new Map<number, StageDiorama>();
+    private visibleDioramaIds = new Set<number>();
+
     private particleGeom: THREE.BufferGeometry | null = null;
     private particleMat: THREE.ShaderMaterial | null = null;
     private filamentGeom: THREE.BufferGeometry | null = null;
@@ -45,10 +63,10 @@ export class ObservatoryEngine {
     private targetZ = 0;
 
     // 360-degree interactive camera orbit + subtle pointer parallax
-    private yaw = 0.18;
-    private pitch = 0.14;
-    private targetYaw = 0.18;
-    private targetPitch = 0.14;
+    private yaw = 0.22;
+    private pitch = 0.16;
+    private targetYaw = 0.22;
+    private targetPitch = 0.16;
     private autoRotate = true;
     private isDragging = false;
     private dragStartX = 0;
@@ -72,15 +90,17 @@ export class ObservatoryEngine {
         this.onFrameCallback = onFrame;
 
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
-        this.camera.position.set(0, 0, 8.6);
+        this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 120);
+        this.camera.position.set(0, -0.18, 9.0);
         this.rootGroup = new THREE.Group();
+        this.solidModelsGroup = new THREE.Group();
+        this.rootGroup.add(this.solidModelsGroup);
         this.scene.add(this.rootGroup);
 
         try {
             this.renderer = new THREE.WebGLRenderer({
                 canvas: this.canvas,
-                antialias: false,
+                antialias: true,
                 powerPreference: 'high-performance',
                 alpha: false,
             });
@@ -107,22 +127,46 @@ export class ObservatoryEngine {
         const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         this.renderer.setPixelRatio(dpr);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.toneMappingExposure = 1.12;
 
-        // Pre-build all 20 deterministic 3D rung VBO attributes (~20ms total)
-        for (const rung of ALL_RUNGS) {
-            this.bufferCache.set(rung.id, buildRungBuffers(rung));
-        }
-
+        this.initStudioLighting();
         this.initStarfield();
-        this.initMorphingSculpture(dpr);
+        this.initAmbientAura(dpr);
         this.initShockwaveRing();
         if (!this.isSoftwareRenderer) {
             this.initPostProcessing();
         }
         this.attachInteractions();
         this.resize();
-        this.bindRungPair(0, Math.min(1, this.activeList.length - 1));
+        this.syncMorphAttributes(0, 0);
+    }
+
+    private initStudioLighting() {
+        // 3-point cinema lighting + IBL environment reflections so solid spheres, glass membranes,
+        // chrome platters, and molecular bonds gleam with rich 3D depth (iJEP Studio aesthetic)
+        const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x161224, 0.95);
+        this.scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+        keyLight.position.set(5.5, 7.5, 6.5);
+        this.scene.add(keyLight);
+
+        this.rimLight = new THREE.DirectionalLight(0x56c4ff, 1.65);
+        this.rimLight.position.set(-6.0, 3.5, -5.5);
+        this.scene.add(this.rimLight);
+
+        this.fillPointLight = new THREE.PointLight(0xffcf70, 1.2, 16);
+        this.fillPointLight.position.set(0, 0.4, 2.6);
+        this.scene.add(this.fillPointLight);
+
+        if (this.renderer && !this.isSoftwareRenderer) {
+            const pmrem = new THREE.PMREMGenerator(this.renderer);
+            const roomEnv = new RoomEnvironment();
+            this.pmremTarget = pmrem.fromScene(roomEnv, 0.04);
+            this.scene.environment = this.pmremTarget.texture;
+            roomEnv.dispose();
+            pmrem.dispose();
+        }
     }
 
     private getBuffers(rung: RungSpec): RungGeometryBuffers {
@@ -134,8 +178,19 @@ export class ObservatoryEngine {
         return buf;
     }
 
+    private getDiorama(rung: RungSpec): StageDiorama {
+        let dio = this.dioramaCache.get(rung.id);
+        if (!dio) {
+            dio = rung.id <= 8 ? buildEarlyDiorama(rung.id) : buildLateDiorama(rung.id);
+            dio.group.visible = false;
+            this.solidModelsGroup.add(dio.group);
+            this.dioramaCache.set(rung.id, dio);
+        }
+        return dio;
+    }
+
     private initStarfield() {
-        const starCount = 3400;
+        const starCount = 3200;
         const starPos = new Float32Array(starCount * 3);
         let seed = 424242;
         const nextRand = () => {
@@ -145,7 +200,7 @@ export class ObservatoryEngine {
         for (let i = 0; i < starCount; i++) {
             const u = nextRand() * Math.PI * 2;
             const v = Math.acos(2 * nextRand() - 1);
-            const r = 13 + nextRand() * 28;
+            const r = 14 + nextRand() * 28;
             starPos[i * 3] = r * Math.sin(v) * Math.cos(u);
             starPos[i * 3 + 1] = r * Math.sin(v) * Math.sin(u);
             starPos[i * 3 + 2] = r * Math.cos(v);
@@ -154,20 +209,19 @@ export class ObservatoryEngine {
         starGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
         this.starMat = new THREE.PointsMaterial({
             color: 0x8fb8ff,
-            size: 0.085,
+            size: 0.08,
             transparent: true,
-            opacity: 0.42,
+            opacity: 0.38,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
         });
-        const stars = new THREE.Points(starGeom, this.starMat);
-        this.scene.add(stars);
+        this.scene.add(new THREE.Points(starGeom, this.starMat));
     }
 
-    private initMorphingSculpture(dpr: number) {
+    private initAmbientAura(dpr: number) {
         const first = this.getBuffers(this.activeList[0]);
 
-        // 1. Primary 36,000-particle GPU morphing cloud
+        // Delicate supporting particle field (9,000 ambient quantum/energy sparks around the solid 3D hero models)
         this.particleGeom = new THREE.BufferGeometry();
         this.particleGeom.setAttribute('position', first.posAttr);
         this.particleGeom.setAttribute('aPosB', first.posAttr);
@@ -176,7 +230,7 @@ export class ObservatoryEngine {
         this.particleGeom.setAttribute('aMetaA', first.metaAttr);
         this.particleGeom.setAttribute('aMetaB', first.metaAttr);
         this.particleGeom.setAttribute('aAnchorB', first.anchorAttr);
-        // Large bounding sphere so custom vertex-morphed points are never frustum-culled
+        this.particleGeom.setDrawRange(0, this.isSoftwareRenderer ? 3000 : Math.floor(PARTICLE_COUNT / 4));
         this.particleGeom.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 25);
 
         this.particleMat = new THREE.ShaderMaterial({
@@ -189,18 +243,15 @@ export class ObservatoryEngine {
                 uMix: { value: 0 },
                 uTime: { value: 0 },
                 uPixelRatio: { value: dpr },
-                uBaseScale: { value: 46.0 },
+                uBaseScale: { value: 14.0 },
             },
         });
 
         const points = new THREE.Points(this.particleGeom, this.particleMat);
         points.frustumCulled = false;
-        if (this.isSoftwareRenderer) {
-            this.particleGeom.setDrawRange(0, Math.floor(PARTICLE_COUNT / 3));
-        }
         this.rootGroup.add(points);
 
-        // 2. Structural binding filaments ("The Glue")
+        // Transition energy filaments (subtle shimmer primarily during morph transitions)
         this.filamentGeom = new THREE.BufferGeometry();
         const progArr = new Float32Array(FILAMENT_SEGMENTS * 2);
         for (let i = 0; i < FILAMENT_SEGMENTS; i++) {
@@ -229,9 +280,6 @@ export class ObservatoryEngine {
         const lines = new THREE.LineSegments(this.filamentGeom, this.filamentMat);
         lines.frustumCulled = false;
         this.rootGroup.add(lines);
-
-        // Ensure unused PARTICLE_COUNT import stays referenced cleanly for strict checks
-        void PARTICLE_COUNT;
     }
 
     private initShockwaveRing() {
@@ -277,7 +325,8 @@ export class ObservatoryEngine {
         const renderPass = new RenderPass(this.scene, this.camera);
         this.composer.addPass(renderPass);
 
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.44, 0.38, 0.56);
+        // Refined high-threshold HDR bloom: highlights emissive cores while keeping solid 3D shading crisp
+        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.36, 0.72);
         this.composer.addPass(this.bloomPass);
 
         const outputPass = new OutputPass();
@@ -324,17 +373,16 @@ export class ObservatoryEngine {
         this.boundIdA = null;
         this.boundIdB = null;
         this.dirty = true;
-        this.syncMorphAttributes(clamped);
+        this.syncMorphAttributes(clamped, performance.now() * 0.001);
     }
 
-    /** Set target continuous depth z (set immediate=true while dragging slider for crisp 1:1 response) */
     public setTargetZ(z: number, immediate = false) {
         const clamped = Math.max(0, Math.min(this.activeList.length - 1, z));
         this.targetZ = clamped;
         this.dirty = true;
         if (immediate) {
             this.currentZ = clamped;
-            this.syncMorphAttributes(clamped);
+            this.syncMorphAttributes(clamped, performance.now() * 0.001);
         }
     }
 
@@ -351,8 +399,8 @@ export class ObservatoryEngine {
     }
 
     public resetView() {
-        this.targetYaw = 0.18;
-        this.targetPitch = 0.14;
+        this.targetYaw = 0.22;
+        this.targetPitch = 0.16;
         this.autoRotate = !this.reducedMotion;
         this.dirty = true;
     }
@@ -384,7 +432,8 @@ export class ObservatoryEngine {
         this.boundIdB = rB.id;
     }
 
-    private syncMorphAttributes(z: number) {
+    private syncMorphAttributes(z: number, elapsed: number) {
+        if (!this.webglSupported) return;
         const maxIdx = Math.max(0, this.activeList.length - 1);
         const clamped = Math.max(0, Math.min(maxIdx, z));
         const idxA = Math.min(maxIdx, Math.floor(clamped));
@@ -398,24 +447,72 @@ export class ObservatoryEngine {
 
         const rA = this.activeList[idxA];
         const rB = this.activeList[idxB];
-        if (rA && rB) {
-            const bgA = rA.palette.bg;
-            const bgB = rB.palette.bg;
-            this.bgColor.setRGB(
-                bgA[0] + (bgB[0] - bgA[0]) * mix,
-                bgA[1] + (bgB[1] - bgA[1]) * mix,
-                bgA[2] + (bgB[2] - bgA[2]) * mix,
-            );
-            this.scene.background = this.bgColor;
-            if (this.starMat) {
-                const pA = rA.palette.primary;
-                const pB = rB.palette.primary;
-                this.starMat.color.setRGB(
-                    0.45 + (pA[0] + (pB[0] - pA[0]) * mix) * 0.55,
-                    0.45 + (pA[1] + (pB[1] - pA[1]) * mix) * 0.55,
-                    0.55 + (pA[2] + (pB[2] - pA[2]) * mix) * 0.45,
-                );
+        if (!rA || !rB) return;
+
+        // Update solid 3D dioramas with smooth compositional nested zoom!
+        const nextVisible = new Set<number>();
+        const dioA = this.getDiorama(rA);
+
+        if (idxA === idxB || mix < 0.002) {
+            nextVisible.add(rA.id);
+            dioA.group.scale.setScalar(1.0);
+            setDioramaOpacity(dioA.group, 1.0);
+            dioA.update(elapsed, 1.0);
+        } else {
+            const dioB = this.getDiorama(rB);
+            nextVisible.add(rA.id);
+            nextVisible.add(rB.id);
+
+            // Rung A shrinks inward into the core of Rung B while Rung B zooms into frame from outside
+            const scaleA = 1.0 - smoothstep(0.0, 0.88, mix) * 0.78;
+            const fadeA = 1.0 - smoothstep(0.16, 0.84, mix);
+            dioA.group.scale.setScalar(Math.max(0.05, scaleA));
+            setDioramaOpacity(dioA.group, fadeA);
+            if (fadeA > 0.01) dioA.update(elapsed, fadeA);
+
+            const scaleB = 2.05 - smoothstep(0.06, 0.94, mix) * 1.05;
+            const fadeB = smoothstep(0.12, 0.82, mix);
+            dioB.group.scale.setScalar(scaleB);
+            setDioramaOpacity(dioB.group, fadeB);
+            if (fadeB > 0.01) dioB.update(elapsed, fadeB);
+        }
+
+        // Hide any previously visible dioramas no longer active
+        for (const oldId of this.visibleDioramaIds) {
+            if (!nextVisible.has(oldId)) {
+                const oldDio = this.dioramaCache.get(oldId);
+                if (oldDio) oldDio.group.visible = false;
             }
+        }
+        this.visibleDioramaIds = nextVisible;
+
+        // Smoothly grade background void & studio rim lighting to match Era palette
+        const bgA = rA.palette.bg;
+        const bgB = rB.palette.bg;
+        this.bgColor.setRGB(
+            bgA[0] + (bgB[0] - bgA[0]) * mix,
+            bgA[1] + (bgB[1] - bgA[1]) * mix,
+            bgA[2] + (bgB[2] - bgA[2]) * mix,
+        );
+        this.scene.background = this.bgColor;
+
+        const pA = rA.palette.primary;
+        const pB = rB.palette.primary;
+        const rimR = pA[0] + (pB[0] - pA[0]) * mix;
+        const rimG = pA[1] + (pB[1] - pA[1]) * mix;
+        const rimB = pA[2] + (pB[2] - pA[2]) * mix;
+        this.rimLight?.color.setRGB(rimR, rimG, rimB);
+
+        const acA = rA.palette.accent;
+        const acB = rB.palette.accent;
+        this.fillPointLight?.color.setRGB(
+            acA[0] + (acB[0] - acA[0]) * mix,
+            acA[1] + (acB[1] - acA[1]) * mix,
+            acA[2] + (acB[2] - acA[2]) * mix,
+        );
+
+        if (this.starMat) {
+            this.starMat.color.setRGB(0.45 + rimR * 0.55, 0.45 + rimG * 0.55, 0.55 + rimB * 0.45);
         }
     }
 
@@ -425,10 +522,9 @@ export class ObservatoryEngine {
         const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
         this.camera.aspect = w / h;
-        // Frame sculpture cleanly in the open observatory window between top HUD and bottom dock
-        const portraitBoost = w < 640 ? 1.32 : 1.0;
-        this.camera.userData.baseDist = 9.2 * portraitBoost;
-        this.camera.position.y = w < 640 ? -0.15 : -0.22;
+        const portraitBoost = w < 640 ? 1.34 : 1.0;
+        this.camera.userData.baseDist = 8.9 * portraitBoost;
+        this.camera.position.y = w < 640 ? -0.14 : -0.22;
         this.camera.updateProjectionMatrix();
 
         if (!this.renderer) return;
@@ -438,7 +534,7 @@ export class ObservatoryEngine {
         this.bloomPass?.setSize(w, h);
         if (this.particleMat) {
             this.particleMat.uniforms.uPixelRatio.value = dpr;
-            this.particleMat.uniforms.uBaseScale.value = w < 640 ? 13.5 : 17.5;
+            this.particleMat.uniforms.uBaseScale.value = w < 640 ? 11.0 : 14.0;
         }
         this.dirty = true;
     }
@@ -450,8 +546,8 @@ export class ObservatoryEngine {
             this.rafId = requestAnimationFrame(tick);
             const dt = Math.min(0.05, (now - this.lastTime) * 0.001);
             this.lastTime = now;
+            const elapsed = now * 0.001;
 
-            // Smooth spring-damped z interpolation
             const dz = this.targetZ - this.currentZ;
             const zMoving = Math.abs(dz) > 0.0004;
             if (zMoving) {
@@ -461,7 +557,7 @@ export class ObservatoryEngine {
                 this.currentZ = this.targetZ;
                 this.dirty = true;
             }
-            this.syncMorphAttributes(this.currentZ);
+
             this.onFrameCallback?.(this.currentZ);
 
             if (!this.webglSupported || !this.renderer) return;
@@ -472,12 +568,13 @@ export class ObservatoryEngine {
             }
             this.dirty = false;
 
-            const elapsed = now * 0.001;
+            this.syncMorphAttributes(this.currentZ, elapsed);
+
             if (this.particleMat) this.particleMat.uniforms.uTime.value = elapsed;
             if (this.filamentMat) this.filamentMat.uniforms.uTime.value = elapsed;
 
             if (this.autoRotate && !this.isDragging) {
-                this.targetYaw += dt * 0.11;
+                this.targetYaw += dt * 0.14;
             }
 
             const targetY = this.targetYaw + (this.reducedMotion ? 0 : this.pointerNormX * 0.12);
@@ -491,17 +588,15 @@ export class ObservatoryEngine {
             this.rootGroup.rotation.y = this.yaw;
             this.rootGroup.rotation.x = this.pitch;
 
-            // Subtle camera pullback arc during layer transitions
             const mix = this.currentZ - Math.floor(this.currentZ);
-            const baseDist = (this.camera.userData.baseDist as number) || 9.2;
-            this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.65;
+            const baseDist = (this.camera.userData.baseDist as number) || 8.9;
+            this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.55;
 
-            // Catalyst radial shockwave animation
             if (!this.reducedMotion && this.shockwaveProgress < 1 && this.shockwaveMesh && this.shockwaveMat) {
                 this.shockwaveProgress = Math.min(1, this.shockwaveProgress + dt * 0.95);
                 const s = 0.8 + this.shockwaveProgress * 5.2;
                 this.shockwaveMesh.scale.set(s, s, 1);
-                this.shockwaveMat.uniforms.uOpacity.value = (1 - this.shockwaveProgress) * 0.28;
+                this.shockwaveMat.uniforms.uOpacity.value = (1 - this.shockwaveProgress) * 0.25;
                 this.dirty = true;
             } else if (this.shockwaveMat) {
                 this.shockwaveMat.uniforms.uOpacity.value = 0;
@@ -519,6 +614,7 @@ export class ObservatoryEngine {
     public destroy() {
         if (this.rafId) cancelAnimationFrame(this.rafId);
         this.rafId = 0;
+        this.pmremTarget?.dispose();
         this.renderer?.dispose();
     }
 }

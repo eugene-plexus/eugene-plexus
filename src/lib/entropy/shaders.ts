@@ -54,21 +54,23 @@ void main() {
     }
     morphed *= (1.0 + breath);
 
+    // Subtle ambient quantum/energy aura surrounding the solid 3D hero sculpture;
+    // expands slightly outward so it frames rather than obscures solid surfaces
+    morphed *= 1.18;
+
     vec4 mvPosition = modelViewMatrix * vec4(morphed, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
     float ptSize = mix(aMetaA.x, aMetaB.x, unfurlPhase);
-    // Slight spark expansion at the moment binding locks in
-    ptSize *= (1.0 + 0.28 * midArc);
+    ptSize *= (0.85 + 0.45 * midArc);
 
     float dist = max(1.2, -mvPosition.z);
-    gl_PointSize = clamp((ptSize * uBaseScale * uPixelRatio) / dist, 1.1, 16.0);
+    gl_PointSize = clamp((ptSize * uBaseScale * uPixelRatio) / dist, 1.0, 11.0);
 
     vec3 baseCol = mix(aColA, aColB, smoothstep(0.15, 0.88, t));
-    // Binding-energy flash during assembly
-    vColor = baseCol * (0.78 + 0.28 * midArc);
-    // Gentle distance fade for depth clarity
-    vAlpha = clamp(1.22 - (dist / 24.0), 0.15, 0.92);
+    vColor = baseCol * (0.65 + 0.45 * midArc);
+    // Subtle ambient sparkle when resting (0.34), brightening during mid-assembly (0.85)
+    vAlpha = clamp(1.18 - (dist / 24.0), 0.12, 0.9) * (0.34 + 0.52 * midArc);
 }
 `;
 
@@ -124,8 +126,11 @@ void main() {
 export const FILAMENT_FRAGMENT_SHADER = /* glsl */ `
 varying vec3 vColor;
 varying float vFade;
+uniform float uMix;
 
 void main() {
-    gl_FragColor = vec4(vColor * 0.85, 0.22 * vFade);
+    // Only shimmer softly during mid-transition between layers so solid 3D models stay crisp at rest
+    float transGlow = sin(clamp(uMix, 0.0, 1.0) * 3.14159265);
+    gl_FragColor = vec4(vColor * 0.8, (0.02 + 0.16 * transGlow) * vFade);
 }
 `;
