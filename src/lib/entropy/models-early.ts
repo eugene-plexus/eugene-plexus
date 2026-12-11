@@ -109,8 +109,14 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
             group.add(m);
             meshes.push(m);
         });
+        const stringAnchor = new THREE.Object3D();
+        stringAnchor.position.set(1.5, 0.35, 0);
+        meshes[0].add(stringAnchor);
+
         return {
             group,
+            anchorObject: stringAnchor,
+            anchorScale: 0.16,
             update(t) {
                 meshes.forEach((m, i) => {
                     m.rotation.z = t * (0.6 + i * 0.22) * (i % 2 === 0 ? 1 : -1);
@@ -206,8 +212,14 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
                 : 0.28 * Math.sin(bx * 1.4 + t * 2.3) * Math.cos(bz * 1.4 - t * 1.9) + 0.18 * Math.sin(r * 2.3 - t * 2.9);
         };
 
+        const fieldAnchor = new THREE.Object3D();
+        fieldAnchor.position.set(0.55, -0.15, 0.45);
+        group.add(fieldAnchor);
+
         return {
             group,
+            anchorObject: fieldAnchor,
+            anchorScale: 0.15,
             update(t) {
                 for (const [idx, layer] of [bottomField, topField].entries()) {
                     const isTop = idx === 1;
@@ -308,6 +320,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            // Stage 1's Quantum Fields condense straight into the top Red Quark orb!
+            anchorObject: quarkMeshes[0].mesh,
+            anchorScale: 0.18,
             update(t) {
                 quarkMeshes.forEach((q) => {
                     q.mat.uniforms.uTime.value = t * 1.6 + q.seed;
@@ -398,6 +413,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         const juncPos = new THREE.Vector3();
         return {
             group,
+            // Stage 2's 3 Quarks lock directly onto the 3 confined Quarks of the Proton!
+            anchorObject: group,
+            anchorScale: 0.9,
             update(t) {
                 brownianOffset(t, 99, 3.0, 0.12, juncPos);
                 junctionCore.position.copy(juncPos);
@@ -427,10 +445,10 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         const nucleusGroup = new THREE.Group();
         const protonMat = createBioSolidMaterial(0xff5268, 0x881122, 0.45);
         const neutronMat = createBioSolidMaterial(0x3b8eff, 0x103377, 0.42);
-        const nucleonGeom = new THREE.SphereGeometry(0.25, 24, 24);
+        const nucleonGeom = new THREE.SphereGeometry(0.28, 24, 24);
 
         const offsets: Array<[number, number, number]> = [
-            [0.22, 0.18, 0.1], [-0.22, -0.18, 0.1], [0.2, -0.2, -0.12], [-0.2, 0.2, -0.12],
+            [0.28, 0.22, 0.2], [-0.24, -0.18, 0.1], [0.2, -0.2, -0.12], [-0.2, 0.2, -0.12],
             [0, 0.31, -0.16], [0, -0.31, 0.16], [0.31, 0, 0.16], [-0.31, 0, -0.16],
             [0.13, 0.11, 0.31], [-0.13, -0.11, -0.31], [-0.14, 0.14, 0.27], [0.14, -0.14, -0.27],
         ];
@@ -510,6 +528,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            // Stage 3's Proton physically shrinks and flies into Red Proton #0 inside the Atomic Nucleus!
+            anchorObject: nucleons[0].m,
+            anchorScale: 0.14,
             update(t) {
                 // Fast nuclear jitter on the nucleus & each individual proton/neutron
                 brownianOffset(t, 301, 2.8, 0.06, tmpV);
@@ -552,12 +573,16 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         }> = [];
         const bondLinks: Array<{ mesh: THREE.Mesh; ia: number; ib: number; offset?: THREE.Vector3 }> = [];
 
+        const molInner = new THREE.Group();
+        molInner.scale.setScalar(0.8);
+        group.add(molInner);
+
         const addAtom = (pos: THREE.Vector3, r: number, mat: THREE.Material) => {
             const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 28), mat);
             mesh.position.copy(pos);
             const sheath = new THREE.Mesh(new THREE.SphereGeometry(r * 1.36, 18, 18), sheathMat);
             sheath.position.copy(pos);
-            group.add(mesh, sheath);
+            molInner.add(mesh, sheath);
             const idx = atoms.length;
             atoms.push({ base: pos.clone(), cur: pos.clone(), mesh, sheath, seed: idx + 1 });
             return idx;
@@ -580,14 +605,14 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
                 k === 0 || k === 4 ? matOxygen : k === 2 ? matNitrogen : matHydrogen,
             );
             const bMesh = createBondCylinder(atoms[k].base, outerPos, 0.095, matBond);
-            group.add(bMesh);
+            molInner.add(bMesh);
             bondLinks.push({ mesh: bMesh, ia: k, ib: outerIdx });
 
             if (isHeavy) {
                 const hPos = outerPos.clone().add(new THREE.Vector3(Math.cos(a + 0.45) * 0.78, Math.sin(a + 0.45) * 0.78, z * 0.5));
                 const hIdx = addAtom(hPos, 0.24, matHydrogen);
                 const hbMesh = createBondCylinder(outerPos, hPos, 0.08, matBond);
-                group.add(hbMesh);
+                molInner.add(hbMesh);
                 bondLinks.push({ mesh: hbMesh, ia: outerIdx, ib: hIdx });
             }
         }
@@ -599,26 +624,28 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
                 const off2 = new THREE.Vector3(0, 0, -0.085);
                 const m1 = createBondCylinder(atoms[k].base.clone().add(off1), atoms[ib].base.clone().add(off1), 0.072, matBond);
                 const m2 = createBondCylinder(atoms[k].base.clone().add(off2), atoms[ib].base.clone().add(off2), 0.072, matBond);
-                group.add(m1, m2);
+                molInner.add(m1, m2);
                 bondLinks.push({ mesh: m1, ia: k, ib, offset: off1 }, { mesh: m2, ia: k, ib, offset: off2 });
             } else {
                 const m = createBondCylinder(atoms[k].base, atoms[ib].base, 0.105, matBond);
-                group.add(m);
+                molInner.add(m);
                 bondLinks.push({ mesh: m, ia: k, ib });
             }
         }
 
-        group.scale.setScalar(0.8);
         const p1 = new THREE.Vector3();
         const p2 = new THREE.Vector3();
 
         return {
             group,
+            // Stage 4's Atom shrinks and takes its exact seat as Carbon Atom #0 in the Molecule ring!
+            anchorObject: atoms[0].mesh,
+            anchorScale: 0.19,
             update(t) {
                 // Whole-molecule thermal Brownian jostling
                 brownianOffset(t, 501, 2.5, 0.11, tmpV);
-                group.position.copy(tmpV);
-                group.rotation.z = tmpV.x * 0.45;
+                molInner.position.copy(tmpV);
+                molInner.rotation.z = tmpV.x * 0.45;
 
                 // Per-atom high-frequency thermal bond vibration
                 for (const at of atoms) {
@@ -671,6 +698,7 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         const beadGeom = new THREE.SphereGeometry(0.16, 16, 16);
         const jitterParts: Array<{ obj: THREE.Object3D; base: THREE.Vector3; seed: number; amp: number }> = [];
 
+        let dnaAnchor: THREE.Object3D = helixGroup;
         const rungSteps = 18;
         for (let r = 0; r < rungSteps; r++) {
             const u = (r + 0.5) / rungSteps;
@@ -684,6 +712,7 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
             const r1 = createBondCylinder(p1, mid.clone().lerp(p1, 0.06), 0.072, baseMats[pairType[0]], 10);
             const r2 = createBondCylinder(p2, mid.clone().lerp(p2, 0.06), 0.072, baseMats[pairType[1]], 10);
             helixGroup.add(r1, r2);
+            if (r === 9) dnaAnchor = r1;
             jitterParts.push(
                 { obj: r1, base: r1.position.clone(), seed: r * 4 + 1, amp: 0.042 },
                 { obj: r2, base: r2.position.clone(), seed: r * 4 + 2, amp: 0.042 },
@@ -734,6 +763,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            // Stage 5's Molecule shrinks directly into Nucleotide Base #9 on the DNA Double Helix!
+            anchorObject: dnaAnchor,
+            anchorScale: 0.15,
             update(t) {
                 helixGroup.rotation.y = t * 0.35;
                 brownianOffset(t, 601, 2.6, 0.085, tmpV);
@@ -831,6 +863,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         group.add(mitoGroup);
         return {
             group,
+            // Stage 6's DNA & Protein takes its seat as Enzyme/Ribosome Cluster #8 inside the Organelle!
+            anchorObject: clusters[8].grp,
+            anchorScale: 0.14,
             update(t) {
                 for (const cl of clusters) {
                     brownianOffset(t, cl.seed, 3.3, cl.amp, tmpV);
@@ -942,17 +977,20 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     for (let i = 0; i < 38; i++) {
         const isMito = i < 16;
         let p = new THREE.Vector3();
-        // Keep outside the nucleus volume but inside cell wall
-        for (let tries = 0; tries < 10; tries++) {
-            const u = rand() * Math.PI * 2;
-            const v = Math.acos(2 * rand() - 1);
-            const rr = 1.05 + rand() * 1.28;
-            p.set(rr * Math.sin(v) * Math.cos(u), rr * Math.sin(v) * Math.sin(u), rr * Math.cos(v));
-            if (p.distanceTo(nucleusPos) > 1.15) break;
+        if (i === 0) {
+            p.set(1.18, 0.34, 0.62);
+        } else {
+            for (let tries = 0; tries < 10; tries++) {
+                const u = rand() * Math.PI * 2;
+                const v = Math.acos(2 * rand() - 1);
+                const rr = 1.05 + rand() * 1.28;
+                p.set(rr * Math.sin(v) * Math.cos(u), rr * Math.sin(v) * Math.sin(u), rr * Math.cos(v));
+                if (p.distanceTo(nucleusPos) > 1.15) break;
+            }
         }
         const m = new THREE.Mesh(isMito ? miniMitoGeom : riboGeom, isMito ? miniMitoMat : riboMat);
         m.position.copy(p);
-        m.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+        m.rotation.set(i === 0 ? 0.15 : rand() * 3, i === 0 ? 0.2 : rand() * 3, i === 0 ? 1.4 : rand() * 3);
         group.add(m);
         floaters.push({ m, base: p, seed: 300 + i, amp: isMito ? 0.09 : 0.16 });
     }
@@ -985,6 +1023,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
     return {
         group,
+        // Stage 7's Organelle shrinks and glides straight into Mitochondrion #0 inside the Living Cell!
+        anchorObject: floaters[0].m,
+        anchorScale: 0.15,
         update(t) {
             const breathe = 1 + 0.02 * Math.sin(t * 2.2);
             cellMembrane.scale.set(breathe, 1 / Math.sqrt(breathe), breathe);

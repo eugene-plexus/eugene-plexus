@@ -109,6 +109,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         const cellUnits: Array<{ wrap: THREE.Group; dist: number; baseZ: number }> = [];
         const centers: THREE.Vector3[] = [];
 
+        let heroCellAnchor: THREE.Object3D = group;
         for (let q = -2; q <= 2; q++) {
             for (let r = -2; r <= 2; r++) {
                 if (Math.abs(q + r) <= 2) {
@@ -123,6 +124,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
                     wrap.add(new THREE.Mesh(cellGeom, cellShellMat));
                     wrap.add(new THREE.Mesh(nucGeom, nucMat));
                     group.add(wrap);
+                    if (q === 1 && r === 0) heroCellAnchor = wrap;
                     cellUnits.push({ wrap, dist: Math.hypot(x, y), baseZ: z });
                 }
             }
@@ -149,6 +151,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: heroCellAnchor,
+            anchorScale: 0.21,
             update(t) {
                 // Synchronized cardiac/bio-electric contraction wave sweeping outward from center!
                 for (const cu of cellUnits) {
@@ -233,6 +237,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         group.add(brainGroup);
         return {
             group,
+            anchorObject: sparks[0].m,
+            anchorScale: 0.16,
             update(t) {
                 sparks.forEach((sp) => {
                     const fire = 0.65 + 0.65 * Math.max(0, Math.sin(t * 3.6 + sp.phase));
@@ -261,6 +267,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         flame.position.set(0, -0.22, 0);
         group.add(flame);
 
+        let heroHeadAnchor: THREE.Object3D = group;
         // 7 Sculpted Human Figures (head + mind glow + tapered shoulders/torso)
         const count = 7;
         const memberHeads: THREE.Vector3[] = [];
@@ -283,6 +290,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 24), headShellMat);
             head.position.y = 1.34;
             fig.add(head);
+            if (i === 1) heroHeadAnchor = head;
 
             const mind = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), mindMat);
             mind.position.y = 1.34;
@@ -309,6 +317,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: heroHeadAnchor,
+            anchorScale: 0.16,
             update(t) {
                 flameMat.uniforms.uTime.value = t * 1.8;
                 flame.scale.set(1 + 0.06 * Math.sin(t * 7), 1 + 0.1 * Math.cos(t * 5.5), 1 + 0.06 * Math.cos(t * 6.5));
@@ -388,6 +398,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: books[1].b,
+            anchorScale: 0.16,
             update(t) {
                 books.forEach((bk) => {
                     bk.b.position.y = bk.baseY + Math.sin(t * 1.6 + bk.phase) * 0.07;
@@ -432,6 +444,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         armPivot.position.set(2.15, 0.62, 0.85);
         const pivotPost = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.35, 24), spindleMat);
         armPivot.add(pivotPost);
+        let topLaserAnchor: THREE.Object3D = armPivot;
         for (let p = 0; p < 3; p++) {
             const py = (p - 1) * 0.44 + 0.06;
             const finger = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.035, 0.14), goldPinMat);
@@ -444,6 +457,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             );
             laserHead.position.set(-1.52, py - 0.02, 0);
             armPivot.add(laserHead);
+            if (p === 2) topLaserAnchor = laserHead;
         }
         group.add(armPivot);
 
@@ -469,6 +483,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: topLaserAnchor,
+            anchorScale: 0.14,
             update(t) {
                 platterStack.rotation.y = t * 4.5;
                 // Actuator arm seeks rapidly across disk tracks!
@@ -508,6 +524,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         ];
         const beaconMat = createBioSolidMaterial(0xffd166, 0xff9900, 1.15, 0.12);
         const beaconGeom = new THREE.SphereGeometry(0.065, 14, 14);
+        const beaconMeshes: THREE.Mesh[] = [];
         const hubVecs = hubsDeg.map(([dLon, dLat]) => {
             const lon = (dLon * Math.PI) / 180;
             const lat = (dLat * Math.PI) / 180;
@@ -524,6 +541,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             const b = new THREE.Mesh(beaconGeom, beaconMat);
             b.position.copy(p).multiplyScalar(1.01);
             group.add(b);
+            beaconMeshes.push(b);
             return p;
         });
 
@@ -556,6 +574,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: beaconMeshes[0],
+            anchorScale: 0.13,
             update(t) {
                 sats.forEach((st) => {
                     st.pivot.rotation.z = t * st.speed;
@@ -575,15 +595,21 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         beamMat.opacity = 0.55;
         beamMat.userData.keepDepthWriteOff = true;
 
+        const aiInner = new THREE.Group();
+        aiInner.position.set(0.15, 0.16, -0.25);
+        aiInner.rotation.y = -0.56;
+        group.add(aiInner);
+
         const zPositions = [-2.15, -0.75, 0.55];
         const layerNodes: THREE.Vector3[][] = [];
+        let inputNodeAnchor: THREE.Object3D = aiInner;
 
         zPositions.forEach((zp, li) => {
             const span = 2.2 - li * 0.42;
             // Solid frosted glass tensor slab + metallic bevel frame
             const slab = new THREE.Mesh(new THREE.BoxGeometry(span, span, 0.08), slabGlassMat);
             slab.position.z = zp;
-            group.add(slab);
+            aiInner.add(slab);
 
             const gridN = 4 - li; // 4x4 -> 3x3 -> 2x2 compression!
             const pts: THREE.Vector3[] = [];
@@ -596,7 +622,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
                     pts.push(p);
                     const nm = new THREE.Mesh(nGeom, nodeMat);
                     nm.position.copy(p);
-                    group.add(nm);
+                    aiInner.add(nm);
+                    if (li === 0 && gx === 1 && gy === 2) inputNodeAnchor = nm;
                 }
             }
             // Corner frame posts
@@ -604,7 +631,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             barTop.position.set(0, span / 2, zp);
             const barBot = barTop.clone();
             barBot.position.set(0, -span / 2, zp);
-            group.add(barTop, barBot);
+            aiInner.add(barTop, barBot);
             layerNodes.push(pts);
         });
 
@@ -614,7 +641,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
                 layerNodes[l + 1].forEach((pB, ib) => {
                     if ((ia + ib) % 2 === 0) {
                         const beam = createBondCylinder(pA, pB, 0.016, beamMat, 6);
-                        group.add(beam);
+                        aiInner.add(beam);
                     }
                 });
             });
@@ -652,15 +679,15 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         // Final convergence beams from Slab 2 into the Crystal Core
         layerNodes[2].forEach((pA) => {
-            group.add(createBondCylinder(pA, crystalGroup.position, 0.025, beamMat, 8));
+            aiInner.add(createBondCylinder(pA, crystalGroup.position, 0.025, beamMat, 8));
         });
 
-        group.add(crystalGroup);
-        group.position.set(0.15, 0.16, -0.25);
-        group.rotation.y = -0.56;
+        aiInner.add(crystalGroup);
 
         return {
             group,
+            anchorObject: inputNodeAnchor,
+            anchorScale: 0.15,
             update(t) {
                 innerMindMat.uniforms.uTime.value = t * 1.6;
                 crystalGroup.rotation.y = t * 0.55;
@@ -676,6 +703,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         const hexGeom = new THREE.CylinderGeometry(0.48, 0.52, 0.24, 6);
         const domeGeom = new THREE.SphereGeometry(0.24, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
 
+        let centerDomeAnchor: THREE.Object3D = group;
         for (let q = -2; q <= 2; q++) {
             for (let r = -2; r <= 2; r++) {
                 if (Math.abs(q + r) <= 2) {
@@ -688,6 +716,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
                     const dome = new THREE.Mesh(domeGeom, coreGlowMat);
                     dome.position.y = 0.12;
                     tile.add(dome);
+                    if (q === 0 && r === 0) centerDomeAnchor = dome;
                     group.add(tile);
                 }
             }
@@ -704,6 +733,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: centerDomeAnchor,
+            anchorScale: 0.16,
             update(t) {
                 drones.forEach((dr) => {
                     const a = t * dr.speed + dr.phase;
@@ -728,6 +759,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         const panelGeom = new THREE.BoxGeometry(0.28, 0.18, 0.035);
         const swarmRings: THREE.Group[] = [];
 
+        let firstPanelAnchor: THREE.Object3D = group;
         for (let ring = 0; ring < 4; ring++) {
             const rg = new THREE.Group();
             const rad = 1.68 + ring * 0.38;
@@ -738,6 +770,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
                 const tile = new THREE.Mesh(panelGeom, panelMat);
                 tile.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
                 tile.lookAt(0, 0, 0);
+                if (ring === 0 && p === 0) firstPanelAnchor = tile;
                 rg.add(tile);
             }
             group.add(rg);
@@ -746,6 +779,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
         return {
             group,
+            anchorObject: firstPanelAnchor,
+            anchorScale: 0.13,
             update(t) {
                 starMat.uniforms.uTime.value = t * 1.4;
                 swarmRings.forEach((rg, idx) => {
@@ -776,6 +811,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
     const cornerMat = createBioSolidMaterial(0xffffff, 0xffd166, 0.85, 0.12);
     const cornerGeom = new THREE.SphereGeometry(0.095, 16, 16);
 
+    let innerVertexAnchor: THREE.Object3D = tesseract;
     const pts4D: THREE.Vector3[] = [];
     for (let mask = 0; mask < 16; mask++) {
         const x = mask & 1 ? 1 : -1;
@@ -787,6 +823,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         pts4D.push(p);
         const node = new THREE.Mesh(cornerGeom, cornerMat);
         node.position.copy(p);
+        if (mask === 7) innerVertexAnchor = node;
         tesseract.add(node);
     }
     for (let a = 0; a < 16; a++) {
@@ -801,6 +838,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
     return {
         group,
+        anchorObject: innerVertexAnchor,
+        anchorScale: 0.14,
         update(t) {
             tesseract.rotation.y = t * 0.22;
             tesseract.rotation.x = Math.sin(t * 0.35) * 0.2;

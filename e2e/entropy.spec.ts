@@ -55,13 +55,35 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     expect(resources.every((origin) => origin === new URL(page.url()).origin)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-    // Continuous fractional scrubbing (pausing mid-transition at z = 2.5 -> 50% between Protons & Neutrons and Atoms)
+    // Continuous fractional scrubbing (pausing mid-transition at z = 2.65 -> Proton flying into Proton #0 of Atom)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
-        el.value = '2.5';
+        el.value = '2.65';
         el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await expect(page.locator('#morph-status')).toBeVisible();
-    await expect(page.locator('#morph-status')).toContainText('Mid-Assembly (50%): Protons & Neutrons → Atoms');
+    await expect(page.locator('#morph-status')).toContainText('Mid-Assembly (65%): Protons & Neutrons → Atoms');
+    await captureDesktopShot('m01-proton-into-atom');
+
+    // Mid-transition z = 3.62 -> Atom taking its seat as Carbon Atom #0 of Molecule
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '3.62';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m02-atom-into-molecule');
+
+    // Mid-transition z = 6.62 -> Organelle slotting into Mitochondrion #0 of Living Cell
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '6.62';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m03-organelle-into-cell');
+
+    // Mid-transition z = 7.62 -> Living Cell slotting into Cell (1, 0) of Organ Tissue
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '7.62';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m04-cell-into-tissue');
 
     // Scrub to Atoms (index 3 -> Rung 4) and verify Cosmic Forge catalyst + passive upkeep
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {

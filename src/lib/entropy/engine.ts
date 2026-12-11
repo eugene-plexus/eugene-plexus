@@ -10,7 +10,7 @@ import {
     PARTICLE_COUNT,
     type RungGeometryBuffers,
 } from './formations';
-import { setDioramaOpacity, type StageDiorama } from './materials';
+import { isolateSubtreeMaterials, setDioramaOpacity, type StageDiorama } from './materials';
 import { buildEarlyDiorama } from './models-early';
 import { buildLateDiorama } from './models-late';
 import type { RungSpec } from './rungs';
@@ -82,6 +82,7 @@ export class ObservatoryEngine {
     private rafId = 0;
     private lastTime = 0;
     private bgColor = new THREE.Color(0.015, 0.026, 0.048);
+    private slotWorldVec = new THREE.Vector3();
     private isSoftwareRenderer = false;
     private reducedMotion = false;
     private dirty = true;
@@ -186,6 +187,9 @@ export class ObservatoryEngine {
         let dio = this.dioramaCache.get(rung.id);
         if (!dio) {
             dio = rung.id <= 8 ? buildEarlyDiorama(rung.id) : buildLateDiorama(rung.id);
+            if (dio.anchorObject && dio.anchorObject !== dio.group) {
+                isolateSubtreeMaterials(dio.anchorObject);
+            }
             dio.group.visible = false;
             this.solidModelsGroup.add(dio.group);
             this.dioramaCache.set(rung.id, dio);
@@ -467,12 +471,13 @@ export class ObservatoryEngine {
         const rB = this.activeList[idxB];
         if (!rA || !rB) return;
 
-        // Update solid 3D dioramas with smooth compositional nested zoom!
+        // Update solid 3D dioramas with locked piece-into-whole logarithmic optical zoom!
         const nextVisible = new Set<number>();
         const dioA = this.getDiorama(rA);
 
         if (idxA === idxB || mix < 0.002) {
             nextVisible.add(rA.id);
+            dioA.group.position.set(0, 0, 0);
             dioA.group.scale.setScalar(1.0);
             setDioramaOpacity(dioA.group, 1.0);
             dioA.update(elapsed, 1.0);
@@ -481,18 +486,47 @@ export class ObservatoryEngine {
             nextVisible.add(rA.id);
             nextVisible.add(rB.id);
 
-            // Rung A shrinks inward into the core of Rung B while Rung B zooms into frame from outside
-            const scaleA = 1.0 - smoothstep(0.0, 0.88, mix) * 0.78;
-            const fadeA = 1.0 - smoothstep(0.16, 0.84, mix);
-            dioA.group.scale.setScalar(Math.max(0.05, scaleA));
+            // 1. Place Stage B temporarily at identity and advance its animation so moving
+            //    targets (proton in spinning nucleus, nucleotide on DNA, laser track, etc.)
+            //    report their exact live 3D coordinates!
+            dioB.group.visible = true;
+            dioB.group.position.set(0, 0, 0);
+            dioB.group.scale.setScalar(1.0);
+            const fadeB = smoothstep(0.06, 0.72, mix);
+            dioB.update(elapsed, fadeB);
+
+            // 2. Measure the target constituent piece's live offset inside solidModelsGroup
+            this.solidModelsGroup.updateMatrixWorld(true);
+            this.slotWorldVec.set(0, 0, 0);
+            if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
+                dioB.anchorObject.getWorldPosition(this.slotWorldVec);
+                this.solidModelsGroup.worldToLocal(this.slotWorldVec);
+            }
+            const slotScale = Math.max(0.1, Math.min(0.95, dioB.anchorScale ?? 0.17));
+
+            // 3. Exact logarithmic zoom locking Stage A onto its constituent seat inside Stage B:
+            //    At all e in [0,1]: posA == posB + slotPos * scaleB  AND  scaleA == slotScale * scaleB
+            const e = smoothstep(0.0, 1.0, mix);
+            const scaleA = Math.pow(slotScale, e);
+            const scaleB = scaleA / slotScale;
+
+            dioB.group.scale.setScalar(scaleB);
+            dioB.group.position.copy(this.slotWorldVec).multiplyScalar(-(1.0 - e) * scaleB);
+            setDioramaOpacity(dioB.group, fadeB);
+            // Keep the single target socket inside Stage B transparent until Stage A arrives in place,
+            // so you see Stage A's internal detail (quarks in the proton, nucleus in the atom, clusters in
+            // the organelle) sitting unobstructed inside Stage B right up until handoff!
+            if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
+                setDioramaOpacity(dioB.anchorObject, smoothstep(0.64, 0.97, mix));
+            }
+
+            // Stage A stays crisp & opaque while shrinking into its exact seat inside Stage B,
+            // then hands off seamlessly to Stage B's native sub-piece over the final stretch
+            const fadeA = 1.0 - smoothstep(0.56, 0.96, mix);
+            dioA.group.scale.setScalar(scaleA);
+            dioA.group.position.copy(this.slotWorldVec).multiplyScalar(e * scaleB);
             setDioramaOpacity(dioA.group, fadeA);
             if (fadeA > 0.01) dioA.update(elapsed, fadeA);
-
-            const scaleB = 2.05 - smoothstep(0.06, 0.94, mix) * 1.05;
-            const fadeB = smoothstep(0.12, 0.82, mix);
-            dioB.group.scale.setScalar(scaleB);
-            setDioramaOpacity(dioB.group, fadeB);
-            if (fadeB > 0.01) dioB.update(elapsed, fadeB);
         }
 
         // Hide any previously visible dioramas no longer active

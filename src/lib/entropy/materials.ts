@@ -2,6 +2,14 @@ import * as THREE from 'three';
 
 export interface StageDiorama {
     group: THREE.Group;
+    /**
+     * Exact child Object3D inside THIS stage that the PREVIOUS stage physically becomes
+     * when zooming out from (N - 1) -> N (e.g., Proton #0 inside Atom, Atom #0 inside Molecule,
+     * Mitochondrion #0 inside Living Cell, Cell #1 inside Tissue, Person #0's head inside Tribe).
+     */
+    anchorObject?: THREE.Object3D;
+    /** Scale of the previous stage relative to this stage when seated at `anchorObject` */
+    anchorScale?: number;
     /** Called every rendered frame while visible (`weight` is 0..1 visibility blend) */
     update: (time: number, weight: number) => void;
 }
@@ -193,8 +201,30 @@ export function createHardwareMaterial(
     });
 }
 
-/** Recursively fade all materials inside a StageDiorama group during cross-scale transitions */
-export function setDioramaOpacity(group: THREE.Group, fade: number) {
+/** Clone materials on a specific target anchor subtree once so its socket handoff opacity never affects sibling meshes */
+export function isolateSubtreeMaterials(root: THREE.Object3D) {
+    if (root.userData.materialsIsolated) return;
+    root.userData.materialsIsolated = true;
+    root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.material) return;
+        if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => {
+                const c = m.clone();
+                c.userData = { ...m.userData };
+                return c;
+            });
+        } else {
+            const orig = mesh.material;
+            const c = orig.clone();
+            c.userData = { ...orig.userData };
+            mesh.material = c;
+        }
+    });
+}
+
+/** Recursively fade all materials inside an Object3D/Group during cross-scale transitions */
+export function setDioramaOpacity(group: THREE.Object3D, fade: number) {
     const clamped = Math.max(0, Math.min(1, fade));
     group.visible = clamped > 0.005;
     if (!group.visible) return;
