@@ -1,5 +1,6 @@
 import { HarmonicAudioEngine } from './audio';
 import { ObservatoryEngine } from './engine';
+import { isBrownianEnabled, setBrownianEnabled } from './materials';
 import { ALL_RUNGS, CONFIRMED_RUNGS, type RungSpec } from './rungs';
 
 function formatSuperscript(exp: number): string {
@@ -23,6 +24,7 @@ export function initObservatoryApp() {
     const theoryBtn = document.getElementById('btn-theory') as HTMLButtonElement;
     const journeyBtn = document.getElementById('btn-journey') as HTMLButtonElement;
     const journeyLabel = document.getElementById('lbl-journey') as HTMLElement;
+    const brownianBtn = document.getElementById('btn-brownian') as HTMLButtonElement;
     const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement;
     const soundLabel = document.getElementById('lbl-sound') as HTMLElement;
     const cinemaBtn = document.getElementById('btn-cinema') as HTMLButtonElement;
@@ -194,9 +196,8 @@ export function initObservatoryApp() {
         const distFromSnap = Math.abs(clamped - nearestIdx);
         const isMidMorph = distFromSnap > 0.06 && idxA !== idxB;
 
-        // Continuous audio synth update
-        const contId = rA.id + (rB.id - rA.id) * mix;
-        audio.updateForRungId(contId);
+        // Real-time equal-power stage music crossfade between Stage A and Stage B
+        audio.updateBlend(rA.id, rB.id, mix);
 
         // Live interpolated Metrics (Log10 Bits & Watts/kg)
         const interpLogBits = rA.logBits + (rB.logBits - rA.logBits) * mix;
@@ -457,16 +458,24 @@ export function initObservatoryApp() {
         setAutoJourney(!isAutoJourney);
     });
 
-    soundBtn.addEventListener('click', () => {
+    function toggleBrownianMotion() {
+        const next = !isBrownianEnabled();
+        setBrownianEnabled(next);
+        brownianBtn.setAttribute('aria-pressed', String(next));
+        brownianBtn.classList.toggle('is-active', next);
+        engine.markDirty();
+    }
+
+    brownianBtn.addEventListener('click', toggleBrownianMotion);
+
+    function toggleMusic() {
         const on = audio.toggle();
         soundBtn.setAttribute('aria-pressed', String(on));
         soundBtn.classList.toggle('is-active', on);
-        soundLabel.textContent = on ? 'Sound On' : 'Sound';
-        if (on) {
-            const idx = Math.round(engine.getCurrentZ());
-            audio.updateForRungId(activeList[idx]?.id ?? 1);
-        }
-    });
+        soundLabel.textContent = on ? 'Music On' : 'Music';
+    }
+
+    soundBtn.addEventListener('click', toggleMusic);
 
     function toggleCinemaMode() {
         isCinemaMode = !isCinemaMode;
@@ -537,6 +546,10 @@ export function initObservatoryApp() {
             deepDiveBtn.setAttribute('aria-expanded', 'false');
         } else if ((e.key === 'h' || e.key === 'H') && e.target === document.body) {
             toggleCinemaMode();
+        } else if ((e.key === 'b' || e.key === 'B') && e.target === document.body) {
+            toggleBrownianMotion();
+        } else if ((e.key === 'm' || e.key === 'M') && e.target === document.body) {
+            toggleMusic();
         }
     });
 

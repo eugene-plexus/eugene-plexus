@@ -96,11 +96,11 @@ export function buildLateDiorama(rungId: number): StageDiorama {
     const group = new THREE.Group();
 
     if (rungId === 9) {
-        // 9: Tissues & Organs — 19 Plump Solid Translucent-Walled Cells with Glowing Nuclei + Crimson 3D Blood Vessels
-        const cellShellMat = createFresnelShellMaterial(0x36e6a2, 1.9, 0.14, 0.78);
+        // 9: Tissues & Organs — 19 Plump Solid Translucent-Walled Cells with Nuclei + Crimson 3D Blood Vessels (matte)
+        const cellShellMat = createFresnelShellMaterial(0x28b580, 2.5, 0.025, 0.38);
         cellShellMat.userData.keepDepthWriteOff = true;
-        const nucMat = createBioSolidMaterial(0x8862ff, 0x331888, 0.55, 0.2);
-        const vesselMat = createBioSolidMaterial(0xff3e55, 0x770c1a, 0.45, 0.22);
+        const nucMat = createBioSolidMaterial(0x6e4cc9, 0x1a0c44, 0.08, 0.82);
+        const vesselMat = createBioSolidMaterial(0xc92e42, 0x36060d, 0.05, 0.82);
 
         const cellGeom = new THREE.SphereGeometry(0.56, 28, 24);
         cellGeom.scale(1.0, 1.0, 0.72); // cushion cell shape
@@ -169,7 +169,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         // 10: Person — Sculpted 3D Gyri-Folded Bi-Hemisphere Cerebral Cortex + Spinal Cord inside Translucent Human Head
         const brainGroup = new THREE.Group();
 
-        const cortexMat = createBioSolidMaterial(0x28c8a0, 0x0b4a3e, 0.42, 0.28);
+        const cortexMat = createBioSolidMaterial(0x1f9678, 0x051f19, 0.03, 0.86);
         // Sculpt left & right cerebral hemispheres with real 3D gyri surface folds!
         for (const hemi of [-1, 1]) {
             const hGeom = new THREE.SphereGeometry(1.12, 48, 36);
@@ -196,7 +196,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         }
 
         // Cerebellum & descending brainstem / spinal cord
-        const stemMat = createBioSolidMaterial(0x1fa0b5, 0x083344, 0.35, 0.3);
+        const stemMat = createBioSolidMaterial(0x187787, 0x04161c, 0.03, 0.86);
         const cerebellum = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 20), stemMat);
         cerebellum.scale.set(1.35, 0.72, 0.85);
         cerebellum.position.set(0, -0.15, -0.82);
@@ -210,8 +210,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         ]);
         brainGroup.add(new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 32, 0.15, 14, false), stemMat));
 
-        // Translucent Fresnel Human Head Silhouette enclosing the brain!
-        const headMat = createFresnelShellMaterial(0x5ae6c8, 2.3, 0.03, 0.44);
+        // Subtle translucent Fresnel Human Head Silhouette enclosing the brain
+        const headMat = createFresnelShellMaterial(0x3ea894, 2.7, 0.012, 0.26);
         headMat.userData.keepDepthWriteOff = true;
         const headGeom = new THREE.SphereGeometry(1.75, 42, 36);
         headGeom.scale(0.86, 1.12, 1.05);
@@ -220,7 +220,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         brainGroup.add(headShell);
 
         // Firing golden cortical thought hubs on the brain surface
-        const sparkMat = createBioSolidMaterial(0xffd166, 0xff9900, 1.1, 0.12);
+        const sparkMat = createBioSolidMaterial(0xe0b048, 0x663800, 0.22, 0.78);
         const sparkGeom = new THREE.SphereGeometry(0.11, 16, 16);
         const sparks: Array<{ m: THREE.Mesh; phase: number }> = [];
         const hubCoords: Array<[number, number, number]> = [
@@ -249,19 +249,19 @@ export function buildLateDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 11) {
-        // 11: Family & Tribe — 7 Solid Stylized Human Figures around a 3D Stone Hearth & Rising Flame + Golden Sound Rings
-        const bodyMat = createBioSolidMaterial(0xd68a45, 0x3b1e08, 0.28, 0.32);
-        const mindMat = createBioSolidMaterial(0xffe082, 0xff9800, 0.95, 0.15);
-        const stoneMat = createBioSolidMaterial(0x3a3634, 0x120e0c, 0.15, 0.72);
+        // 11: Family & Tribe — 7 Solid Stylized Human Figures around a 3D Stone Hearth & Warm Campfire + Sound Rings
+        const bodyMat = createBioSolidMaterial(0xa86832, 0x1c0d03, 0.03, 0.85);
+        const mindMat = createBioSolidMaterial(0xe0b456, 0x5c3300, 0.2, 0.78);
+        const stoneMat = createBioSolidMaterial(0x34302e, 0x0d0a08, 0.02, 0.88);
 
-        // Stone hearth circle + crossed wood logs + 3D plasma flame core!
+        // Stone hearth circle + warm amber-ember flame core
         for (let s = 0; s < 10; s++) {
             const a = (s / 10) * Math.PI * 2;
             const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), stoneMat);
             stone.position.set(Math.cos(a) * 0.68, -0.95, Math.sin(a) * 0.68);
             group.add(stone);
         }
-        const flameMat = createPlasmaOrbMaterial(0xfff1a8, 0xff5722);
+        const flameMat = createPlasmaOrbMaterial(0xe89e42, 0xb83814);
         const flameGeom = new THREE.ConeGeometry(0.46, 1.55, 32);
         const flame = new THREE.Mesh(flameGeom, flameMat);
         flame.position.set(0, -0.22, 0);
@@ -285,7 +285,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             fig.add(torso);
 
             // Head + glowing inner oral-memory spark
-            const headShellMat = createFresnelShellMaterial(0xffb347, 1.8, 0.35, 0.7);
+            const headShellMat = createFresnelShellMaterial(0xd48c3b, 2.3, 0.05, 0.38);
             headShellMat.userData.keepDepthWriteOff = true;
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 24), headShellMat);
             head.position.y = 1.34;
@@ -301,7 +301,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         }
 
         // Solid 3D golden acoustic soundwave rings traveling from speaker to listener!
-        const ringMat = createBioSolidMaterial(0xffcf66, 0xff8800, 0.85, 0.18);
+        const ringMat = createBioSolidMaterial(0xd9a84e, 0x5c3000, 0.16, 0.8);
         const ringGeom = new THREE.TorusGeometry(0.22, 0.028, 12, 32);
         const waves: Array<{ m: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; offset: number }> = [];
         for (let w = 0; w < count; w++) {
@@ -336,10 +336,10 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
     if (rungId === 12) {
         // 12: Books & Libraries (Society) — 3D Rotunda of Sculpted Open Hardcover Books + Central Obelisk of Law
-        const coverMat = createBioSolidMaterial(0x8c3b2b, 0x260c07, 0.2, 0.42);
-        const pageMat = createBioSolidMaterial(0xf5ebd6, 0x443318, 0.22, 0.38);
-        const goldInkMat = createBioSolidMaterial(0xffc857, 0xcc7a00, 0.85, 0.18);
-        const pillarMat = createHardwareMaterial(0xd8c39e, 0.25, 0.32, 0x3b2a10, 0.25);
+        const coverMat = createBioSolidMaterial(0x6e2a1e, 0x120503, 0.02, 0.86);
+        const pageMat = createBioSolidMaterial(0xc4b599, 0x1c1408, 0.02, 0.88);
+        const goldInkMat = createBioSolidMaterial(0xd9a13b, 0x4a2c00, 0.14, 0.76);
+        const pillarMat = createHardwareMaterial(0x8f7d62, 0.2, 0.82, 0x140e06, 0.02);
 
         // Central inscribed civic obelisk
         const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 4.2, 6), pillarMat);
@@ -409,13 +409,13 @@ export function buildLateDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 13) {
-        // 13: Computers & Hard Drives — Mirror-Chrome 3D Hard-Drive Platters + Pivoting Read Arm + Silicon CPU Package
-        const chromeMat = createHardwareMaterial(0xc8dcf8, 0.94, 0.11, 0x102855, 0.25);
-        const spindleMat = createHardwareMaterial(0x4b6584, 0.85, 0.22);
-        const trackGlowMat = createBioSolidMaterial(0x4da3ff, 0x1d6bff, 0.95, 0.15);
-        const pcbMat = createHardwareMaterial(0x0d2b45, 0.45, 0.32, 0x061626, 0.25);
-        const siliconDieMat = createHardwareMaterial(0x2a3950, 0.88, 0.14, 0x3b7cff, 0.35);
-        const goldPinMat = createHardwareMaterial(0xffc857, 0.92, 0.18, 0x553300, 0.2);
+        // 13: Computers & Hard Drives — Satin-Anodized 3D Hard-Drive Platters + Pivoting Read Arm + Silicon CPU Package
+        const chromeMat = createHardwareMaterial(0x5d718c, 0.48, 0.58, 0x061022, 0.03);
+        const spindleMat = createHardwareMaterial(0x334459, 0.45, 0.62);
+        const trackGlowMat = createBioSolidMaterial(0x3882d6, 0x0c2c66, 0.18, 0.78);
+        const pcbMat = createHardwareMaterial(0x0a2236, 0.15, 0.82, 0x020810, 0.02);
+        const siliconDieMat = createHardwareMaterial(0x222f42, 0.42, 0.58, 0x0d224d, 0.06);
+        const goldPinMat = createHardwareMaterial(0xc99738, 0.48, 0.58, 0x241600, 0.04);
 
         // Platter stack assembly (top)
         const platterStack = new THREE.Group();
@@ -453,7 +453,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
 
             const laserHead = new THREE.Mesh(
                 new THREE.SphereGeometry(0.065, 12, 12),
-                createBioSolidMaterial(0x70f5ff, 0x00d4ff, 1.3, 0.1),
+                createBioSolidMaterial(0x52cce0, 0x005577, 0.26, 0.75),
             );
             laserHead.position.set(-1.52, py - 0.02, 0);
             armPivot.add(laserHead);
@@ -501,19 +501,19 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             map,
             bumpMap,
             bumpScale: 0.06,
-            roughness: 0.76,
-            metalness: 0.05,
-            envMapIntensity: 0.25,
-            emissive: new THREE.Color(0x0a1e3d),
-            emissiveIntensity: 0.38,
+            roughness: 0.88,
+            metalness: 0.02,
+            envMapIntensity: 0.12,
+            emissive: new THREE.Color(0x07152b),
+            emissiveIntensity: 0.14,
             transparent: true,
             opacity: 1.0,
         });
         const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), earthMat);
         group.add(earth);
 
-        // Subtle atmospheric Fresnel horizon rim!
-        const atmoMat = createFresnelShellMaterial(0x4ea8ff, 2.8, 0.02, 0.62);
+        // Subtle atmospheric Fresnel horizon rim
+        const atmoMat = createFresnelShellMaterial(0x3b88d6, 3.2, 0.008, 0.32);
         atmoMat.userData.keepDepthWriteOff = true;
         group.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.045, 48, 36), atmoMat));
 
@@ -522,7 +522,7 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             [-77, 39], [-122, 37], [-46, -23], [0, 51], [12, 48],
             [18, -34], [55, 25], [73, 19], [103, 1], [121, 31], [139, 35], [151, -33],
         ];
-        const beaconMat = createBioSolidMaterial(0xffd166, 0xff9900, 1.15, 0.12);
+        const beaconMat = createBioSolidMaterial(0xe0b452, 0x5c3300, 0.22, 0.76);
         const beaconGeom = new THREE.SphereGeometry(0.065, 14, 14);
         const beaconMeshes: THREE.Mesh[] = [];
         const hubVecs = hubsDeg.map(([dLon, dLat]) => {
@@ -545,8 +545,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             return p;
         });
 
-        // Solid glowing 3D tubular fiber-optic / laser arcs bridging continents
-        const arcMat = createBioSolidMaterial(0xc86bfa, 0x8a2be2, 0.85, 0.2);
+        // Solid 3D tubular fiber-optic / laser arcs bridging continents
+        const arcMat = createBioSolidMaterial(0x9e52d6, 0x330d59, 0.16, 0.78);
         for (let i = 0; i < hubVecs.length; i++) {
             const pA = hubVecs[i];
             const pB = hubVecs[(i + 3) % hubVecs.length];
@@ -556,8 +556,8 @@ export function buildLateDiorama(rungId: number): StageDiorama {
         }
 
         // Solid 3D Orbiting LEO Satellites with Solar Wings
-        const satBodyMat = createHardwareMaterial(0xe0ecff, 0.9, 0.18);
-        const wingMat = createHardwareMaterial(0x2868d8, 0.7, 0.2, 0x0a2255, 0.35);
+        const satBodyMat = createHardwareMaterial(0x9ab0cc, 0.45, 0.6);
+        const wingMat = createHardwareMaterial(0x2255ad, 0.42, 0.62, 0x061533, 0.06);
         const sats: Array<{ pivot: THREE.Group; speed: number }> = [];
         for (let s = 0; s < 5; s++) {
             const pivot = new THREE.Group();
@@ -585,14 +585,14 @@ export function buildLateDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 15) {
-        // 15: Artificial Intelligence — 3 Translucent Glass Transformer Tensor Slabs + Attention Rods
-        //     converging into a Levitating Refractive Solid 3D Icosahedral Crystal Core!
-        const slabGlassMat = createFresnelShellMaterial(0x5a9cff, 1.8, 0.12, 0.68);
+        // 15: Artificial Intelligence — 3 Clear-Edged Transformer Tensor Slabs + Attention Rods
+        //     converging into a Sculpted Faceted Latent Knowledge Crystal Core (zero blown-out white glare!)
+        const slabGlassMat = createFresnelShellMaterial(0x3b73cc, 2.4, 0.03, 0.34);
         slabGlassMat.userData.keepDepthWriteOff = true;
-        const frameMat = createHardwareMaterial(0x4b7bec, 0.82, 0.2, 0x1a3377, 0.4);
-        const nodeMat = createBioSolidMaterial(0x70f5ff, 0x2288ff, 0.95, 0.15);
-        const beamMat = createBioSolidMaterial(0xc86bfa, 0x7a1fa2, 0.65, 0.25);
-        beamMat.opacity = 0.55;
+        const frameMat = createHardwareMaterial(0x3a62b8, 0.45, 0.6, 0x0d1d42, 0.06);
+        const nodeMat = createBioSolidMaterial(0x4ab8d9, 0x0d3666, 0.16, 0.78);
+        const beamMat = createBioSolidMaterial(0x964ed4, 0x2a0a4a, 0.12, 0.8);
+        beamMat.opacity = 0.42;
         beamMat.userData.keepDepthWriteOff = true;
 
         const aiInner = new THREE.Group();
@@ -647,31 +647,31 @@ export function buildLateDiorama(rungId: number): StageDiorama {
             });
         }
 
-        // Levitating Faceted Solid 3D Latent Knowledge Crystal + Inner Plasma Mind Core at z = +1.95
+        // Levitating Faceted Solid 3D Latent Knowledge Crystal + Deep Sapphire-Violet Core at z = +1.95
         const crystalGroup = new THREE.Group();
         crystalGroup.position.set(0, 0, 1.95);
 
-        const innerMindMat = createPlasmaOrbMaterial(0xffffff, 0xd980ff);
-        const innerMind = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), innerMindMat);
+        const innerMindMat = createPlasmaOrbMaterial(0x3d5ec9, 0x9254de);
+        const innerMind = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 32), innerMindMat);
         crystalGroup.add(innerMind);
 
         const crystalOuterMat = new THREE.MeshStandardMaterial({
-            color: 0x7cb8ff,
-            emissive: 0x2a1b6e,
-            emissiveIntensity: 0.32,
-            roughness: 0.42,
-            metalness: 0.08,
-            envMapIntensity: 0.3,
+            color: 0x4b79b8,
+            emissive: 0x140d36,
+            emissiveIntensity: 0.08,
+            roughness: 0.64,
+            metalness: 0.12,
+            envMapIntensity: 0.18,
             flatShading: true,
             transparent: true,
-            opacity: 0.32,
+            opacity: 0.24,
         });
         crystalOuterMat.userData.keepDepthWriteOff = true;
         const crystalMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.98, 0), crystalOuterMat);
         crystalMesh.renderOrder = 2;
         crystalGroup.add(crystalMesh);
 
-        const cageMat = createHardwareMaterial(0xffd166, 0.9, 0.15, 0xaa6600, 0.55);
+        const cageMat = createHardwareMaterial(0xc99c3e, 0.48, 0.58, 0x3b2200, 0.08);
         cageMat.wireframe = true;
         const cageMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0, 0), cageMat);
         cageMesh.renderOrder = 3;

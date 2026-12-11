@@ -157,13 +157,37 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     await expect(page.locator('#rung-title')).toHaveText('Organelles');
     await captureDesktopShot('s06b-organelles');
 
-    // Verify Hide Card toggle on the bottom dock and camera zoom buttons
+    // Verify Hide Card toggle, Brownian motion toggle, camera zoom buttons, and self-hosted stage music tracks
+    await expect(page.locator('#btn-brownian')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btn-brownian').click();
+    await expect(page.locator('#btn-brownian')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#btn-brownian').click();
+    await expect(page.locator('#btn-brownian')).toHaveAttribute('aria-pressed', 'true');
+
+    const musicTrackRes = await request.head('/entropy/music/rung-01.mp3');
+    expect(musicTrackRes.status()).toBe(200);
+
     await page.locator('#btn-toggle-dock').click();
     await expect(page.locator('#story-panel')).toBeHidden();
     await page.locator('#btn-zoom-out').click();
     await page.locator('#btn-reset-cam').click();
     await page.locator('#btn-toggle-dock').click();
     await expect(page.locator('#story-panel')).toBeVisible();
+
+    if (shotDir && testInfo.project.name === 'desktop') {
+        for (const [idxVal, shotName] of [
+            ['9', 's07b-brain'],
+            ['10', 's07c-tribe'],
+            ['11', 's07d-library'],
+            ['12', 's07e-hdd'],
+        ] as const) {
+            await page.locator('#z-slider').evaluate((el: HTMLInputElement, v: string) => {
+                el.value = v;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            }, idxVal);
+            await captureDesktopShot(shotName);
+        }
+    }
 
     // Step 14: The Internet (index 13)
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {

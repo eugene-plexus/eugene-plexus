@@ -624,22 +624,36 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 3) {
-        // 3: Protons & Neutrons — MANY (12) Separated, Unbound Composite Fermions (6 Protons + 6 Neutrons)!
-        //    Inside EVERY one of the 12 translucent shells, 3 Quarks & golden Gluon Bosons buzz with fast Brownian motion!
+        // 3: Protons & Neutrons — 12 Separated, Unbound Composite Fermions (6 Protons [uud] + 6 Neutrons [udd])!
+        //    As free RGB quarks organize into triads, their colors transition into Up (warm coral-gold) and
+        //    Down (cool azure-cyan) flavors: 2 Up + 1 Down inside Protons, 1 Up + 2 Down inside Neutrons!
         const rand = mulberry32(30303);
-        const qColors = [
-            { core: 0xff477e, rim: 0xff9ebb },
-            { core: 0x1ed994, rim: 0x9effd6 },
-            { core: 0x2ea8ff, rim: 0x9ee0ff },
+        const rgbStart = [
+            { core: new THREE.Color(0xff477e), rim: new THREE.Color(0xff9ebb) },
+            { core: new THREE.Color(0x1ed994), rim: new THREE.Color(0x9effd6) },
+            { core: new THREE.Color(0x2ea8ff), rim: new THREE.Color(0x9ee0ff) },
         ];
-        const qMats = qColors.map((c) => createPlasmaOrbMaterial(c.core, c.rim));
+        const upFlavor = { core: new THREE.Color(0xff6238), rim: new THREE.Color(0xffd275) };
+        const downFlavor = { core: new THREE.Color(0x1e88ff), rim: new THREE.Color(0x82e2ff) };
+
+        const mat0Up = createPlasmaOrbMaterial(upFlavor.core, upFlavor.rim);
+        const mat1ProtonUp = createPlasmaOrbMaterial(upFlavor.core, upFlavor.rim);
+        const mat1NeutronDown = createPlasmaOrbMaterial(downFlavor.core, downFlavor.rim);
+        const mat2Down = createPlasmaOrbMaterial(downFlavor.core, downFlavor.rim);
+        const flavorSlots = [
+            { mat: mat0Up, from: rgbStart[0], to: upFlavor },
+            { mat: mat1ProtonUp, from: rgbStart[1], to: upFlavor },
+            { mat: mat1NeutronDown, from: rgbStart[1], to: downFlavor },
+            { mat: mat2Down, from: rgbStart[2], to: downFlavor },
+        ];
+
         const qGeom = new THREE.SphereGeometry(0.135, 20, 20);
-        const gluonMat = createBioSolidMaterial(0xffe694, 0xff9d2e, 0.9);
+        const gluonMat = createBioSolidMaterial(0xf5cf76, 0xcc7a18, 0.24);
         const juncGeom = new THREE.SphereGeometry(0.065, 12, 12);
 
-        const protonShellMat = createFresnelShellMaterial(0xff647c, 2.0, 0.08, 0.72);
+        const protonShellMat = createFresnelShellMaterial(0xff647c, 2.1, 0.05, 0.62);
         protonShellMat.userData.keepDepthWriteOff = true;
-        const neutronShellMat = createFresnelShellMaterial(0x4cc3ff, 2.0, 0.08, 0.72);
+        const neutronShellMat = createFresnelShellMaterial(0x4cc3ff, 2.1, 0.05, 0.62);
         neutronShellMat.userData.keepDepthWriteOff = true;
         const shellGeom = new THREE.SphereGeometry(0.54, 32, 32);
 
@@ -672,9 +686,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
             const qList: Array<{ m: THREE.Mesh; freeOffset: THREE.Vector3; boundLocal: THREE.Vector3; tube: THREE.Mesh; seed: number }> = [];
             for (let qi = 0; qi < 3; qi++) {
-                const m = new THREE.Mesh(qGeom, qMats[qi]);
+                const qMat = qi === 0 ? mat0Up : qi === 2 ? mat2Down : isProton ? mat1ProtonUp : mat1NeutronDown;
+                const m = new THREE.Mesh(qGeom, qMat);
                 const boundLocal = triadLocals[qi].clone();
-                // Unbound spread offset at assemblyMix = 0 (matching Stage 2's scattered free quarks!)
                 const freeOffset = new THREE.Vector3(
                     (rand() - 0.5) * 3.4,
                     (rand() - 0.5) * 2.2,
@@ -698,13 +712,16 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
             handlesIncomingTransition: true,
             update(t, weight = 1.0, assemblyMix = 1.0) {
                 const qAppear = smooth01(0.0, 0.28, assemblyMix) * weight;
-                qMats.forEach((qm, idx) => {
-                    qm.uniforms.uTime.value = t * 1.8 + idx;
-                    qm.uniforms.uFade.value = qAppear;
+                const confine = smooth01(0.05, 0.85, assemblyMix);
+                const flavorBlend = smooth01(0.18, 0.82, assemblyMix);
+
+                flavorSlots.forEach((slot, idx) => {
+                    slot.mat.uniforms.uTime.value = t * 1.8 + idx;
+                    slot.mat.uniforms.uFade.value = qAppear;
+                    (slot.mat.uniforms.uCoreColor.value as THREE.Color).copy(slot.from.core).lerp(slot.to.core, flavorBlend);
+                    (slot.mat.uniforms.uRimColor.value as THREE.Color).copy(slot.from.rim).lerp(slot.to.rim, flavorBlend);
                 });
 
-                // Across 0 -> 1: scattered free quarks snap into 12 separate triads as translucent shells lock around them!
-                const confine = smooth01(0.05, 0.85, assemblyMix);
                 const shellFade = smooth01(0.32, 0.92, assemblyMix) * weight;
                 protonShellMat.uniforms.uFade.value = shellFade;
                 neutronShellMat.uniforms.uFade.value = shellFade;
@@ -743,22 +760,19 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         const nucleusGroup = new THREE.Group();
         group.add(nucleusGroup);
 
-        const qColors = [
-            { core: 0xff477e, rim: 0xff9ebb },
-            { core: 0x1ed994, rim: 0x9effd6 },
-            { core: 0x2ea8ff, rim: 0x9ee0ff },
-        ];
-        const qMats = qColors.map((c) => createPlasmaOrbMaterial(c.core, c.rim));
+        const upMat = createPlasmaOrbMaterial(0xff6238, 0xffd275);
+        const downMat = createPlasmaOrbMaterial(0x1e88ff, 0x82e2ff);
+        const qMats = [upMat, downMat];
         const qGeom = new THREE.SphereGeometry(0.135, 16, 16);
-        const gluonMat = createBioSolidMaterial(0xffe694, 0xff9d2e, 0.9);
+        const gluonMat = createBioSolidMaterial(0xf5cf76, 0xcc7a18, 0.24);
 
-        const transProtonShellMat = createFresnelShellMaterial(0xff647c, 2.0, 0.08, 0.72);
+        const transProtonShellMat = createFresnelShellMaterial(0xff647c, 2.1, 0.05, 0.62);
         transProtonShellMat.userData.keepDepthWriteOff = true;
-        const transNeutronShellMat = createFresnelShellMaterial(0x4cc3ff, 2.0, 0.08, 0.72);
+        const transNeutronShellMat = createFresnelShellMaterial(0x4cc3ff, 2.1, 0.05, 0.62);
         transNeutronShellMat.userData.keepDepthWriteOff = true;
 
-        const opaqueProtonMat = createBioSolidMaterial(0xff5268, 0x881122, 0.45);
-        const opaqueNeutronMat = createBioSolidMaterial(0x3b8eff, 0x103377, 0.42);
+        const opaqueProtonMat = createBioSolidMaterial(0xe04258, 0x440912, 0.12);
+        const opaqueNeutronMat = createBioSolidMaterial(0x347de8, 0x0b1f48, 0.12);
         const hadronGeom = new THREE.SphereGeometry(0.54, 28, 28);
 
         const triadLocals = [
@@ -785,13 +799,14 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
             const wrap = new THREE.Group();
             wrap.position.copy(boundPos);
 
-            // Translucent composite-fermion interior (quarks + gluon tubes + Fresnel bag)
+            // Translucent composite-fermion interior (uud / udd quarks + gluon tubes + Fresnel bag)
             const interiorGrp = new THREE.Group();
             interiorGrp.add(new THREE.Mesh(hadronGeom, isProton ? transProtonShellMat : transNeutronShellMat));
 
             const qList: Array<{ m: THREE.Mesh; base: THREE.Vector3; tube: THREE.Mesh; seed: number }> = [];
             for (let qi = 0; qi < 3; qi++) {
-                const m = new THREE.Mesh(qGeom, qMats[qi]);
+                const isUp = qi === 0 || (isProton && qi === 1);
+                const m = new THREE.Mesh(qGeom, isUp ? upMat : downMat);
                 const base = triadLocals[qi].clone();
                 m.position.copy(base);
                 const tube = createBondCylinder(new THREE.Vector3(), base, 0.032, gluonMat, 8);
@@ -1182,194 +1197,374 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 6) {
-        // 6: Proteins & RNA/DNA — Multi-Molecule Assembly!
-        //    Across assemblyMix (0 -> 1), 36 full Multi-Atom Molecules (each showing distinct bonded C/N/O/P
-        //    spheres & shared electron cloud halos!) swarm from separated space and polymerize into the
-        //    Double-Helix rails, base-pair staircase, and co-folded Protein chain—solidifying at completion!
+        // 6: Proteins & RNA/DNA — Authentic Chemical Subunit Assembly!
+        //    Shows actual 5-membered Deoxyribose Pentose Sugar rings, Tetrahedral PO4 Phosphate groups,
+        //    and Hexagonal Pyrimidine (T/C) + Fused Double-Ring Purine (A/G) Nitrogenous Bases
+        //    swarming from free molecular space and binding together via phosphodiester & hydrogen bonds!
         const helixGroup = new THREE.Group();
-        helixGroup.rotation.z = 0.24;
+        helixGroup.rotation.z = 0.22;
         group.add(helixGroup);
 
-        const turns = 2.0;
-        const height = 5.0;
-        const radius = 1.08;
+        const turns = 1.6;
+        const height = 4.75;
+        const sugarRadius = 1.18;
+        const phosRadius = 1.32;
         const rand = mulberry32(60606);
 
-        const pts1: THREE.Vector3[] = [];
-        const pts2: THREE.Vector3[] = [];
-        for (let i = 0; i <= 76; i++) {
-            const u = i / 76;
-            const y = (u - 0.5) * height;
-            const a = u * Math.PI * 2 * turns;
-            pts1.push(new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius));
-            pts2.push(new THREE.Vector3(Math.cos(a + Math.PI) * radius, y, Math.sin(a + Math.PI) * radius));
-        }
+        const sugarCarbonMat = createBioSolidMaterial(0x1f8e70, 0x06241a, 0.04);
+        const oxygenMat = createBioSolidMaterial(0xd93b4e, 0x33080d, 0.05);
+        const phosphorusMat = createBioSolidMaterial(0xe89624, 0x3b2004, 0.08);
+        const nitrogenMat = createBioSolidMaterial(0x3276e0, 0x0a1c3d, 0.05);
+        const covBondMat = createBioSolidMaterial(0x889bb0, 0x111a24, 0.02);
 
-        const bbMat1 = createBioSolidMaterial(0x28e09e, 0x0a5538, 0.35);
-        const bbMat2 = createBioSolidMaterial(0x1cb5d8, 0x084455, 0.35);
-        const rail1 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts1), 96, 0.105, 14, false), bbMat1);
-        const rail2 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 96, 0.105, 14, false), bbMat2);
-        helixGroup.add(rail1, rail2);
-
-        const baseMats = [
-            createBioSolidMaterial(0xffbe3b, 0x664400, 0.35),
-            createBioSolidMaterial(0xff5d73, 0x661122, 0.35),
-            createBioSolidMaterial(0x48cae4, 0x114455, 0.35),
-            createBioSolidMaterial(0x9d75ff, 0x331a66, 0.35),
-        ];
-
-        const protPts: THREE.Vector3[] = [];
-        for (let i = 0; i <= 64; i++) {
-            const t = (i / 64) * Math.PI * 2;
-            const pr = 1.9 + 0.28 * Math.sin(t * 3);
-            protPts.push(new THREE.Vector3(Math.cos(t * 1.5) * pr, Math.sin(t * 2) * 1.7, Math.sin(t * 1.5) * pr));
-        }
-        const protMat = createBioSolidMaterial(0xff9f43, 0x552800, 0.32);
-        const protCurve = new THREE.CatmullRomCurve3(protPts, true);
-        const protTube = new THREE.Mesh(new THREE.TubeGeometry(protCurve, 110, 0.085, 12, true), protMat);
-        helixGroup.add(protTube);
-
-        // Build 32 full miniature Multi-Atom Ball-and-Stick Molecules (nucleotides + amino acids)
-        // that physically assemble into the DNA rungs and protein fold across 0 -> 1!
-        const miniC = createBioSolidMaterial(0x2d3b4e, 0x0d1826, 0.25);
-        const miniO = createBioSolidMaterial(0xff4d5e, 0x66111a, 0.35);
-        const miniN = createBioSolidMaterial(0x3a86ff, 0x102e66, 0.35);
-        const miniBond = createBioSolidMaterial(0x9fb4cc, 0x223344, 0.2);
-        const sharedCloudMat = createFresnelShellMaterial(0x46f0b0, 2.0, 0.04, 0.45);
-        sharedCloudMat.userData.keepDepthWriteOff = true;
-
-        const makeMiniMolecule = (accentMat: THREE.Material) => {
-            const mg = new THREE.Group();
-            const ringPts: THREE.Vector3[] = [];
-            const sg = new THREE.SphereGeometry(0.085, 12, 12);
-            for (let k = 0; k < 5; k++) {
-                const ka = (k / 5) * Math.PI * 2;
-                const kp = new THREE.Vector3(Math.cos(ka) * 0.17, Math.sin(ka) * 0.17, (k % 2) * 0.04);
-                ringPts.push(kp);
-                const at = new THREE.Mesh(sg, k === 0 ? accentMat : k === 2 ? miniN : k === 4 ? miniO : miniC);
-                at.position.copy(kp);
-                mg.add(at);
-            }
-            for (let k = 0; k < 5; k++) {
-                mg.add(createBondCylinder(ringPts[k], ringPts[(k + 1) % 5], 0.024, miniBond, 6));
-            }
-            const cloud = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), sharedCloudMat);
-            cloud.scale.set(1.25, 0.85, 1.0);
-            mg.add(cloud);
-            return mg;
+        const baseColorMats = {
+            A: createBioSolidMaterial(0xd69a28, 0x2e1f04, 0.05),
+            T: createBioSolidMaterial(0xd64962, 0x2e0810, 0.05),
+            G: createBioSolidMaterial(0x259db5, 0x06232b, 0.05),
+            C: createBioSolidMaterial(0x835ce0, 0x1a0e38, 0.05),
         };
 
-        const molUnits: Array<{
+        const esterBondMat = createBioSolidMaterial(0x6fa698, 0x0b211b, 0.03);
+        const hBondMat = createBioSolidMaterial(0xdde9f8, 0x2b4566, 0.14);
+        const protMat = createBioSolidMaterial(0xc4732b, 0x2b1404, 0.04);
+        const strandRibbonMat1 = createBioSolidMaterial(0x1c785c, 0x051c14, 0.02);
+        const strandRibbonMat2 = createBioSolidMaterial(0x18667d, 0x041820, 0.02);
+
+        const atomSmallGeom = new THREE.SphereGeometry(0.052, 12, 12);
+        const atomPhosGeom = new THREE.SphereGeometry(0.085, 14, 14);
+        const hDotGeom = new THREE.SphereGeometry(0.032, 8, 8);
+
+        // 1) Actual 5-membered Deoxyribose Pentose Sugar Ring (O4' apex + C1'..C4' pentagon + C5' arm)
+        const buildDeoxyriboseSugar = () => {
+            const sg = new THREE.Group();
+            const rPent = 0.175;
+            const ringPts: THREE.Vector3[] = [];
+            for (let k = 0; k < 5; k++) {
+                const ang = (k / 5) * Math.PI * 2 - Math.PI / 2;
+                const pt = new THREE.Vector3(Math.cos(ang) * rPent, Math.sin(ang) * rPent, (k % 2) * 0.025);
+                ringPts.push(pt);
+                const atom = new THREE.Mesh(atomSmallGeom, k === 0 ? oxygenMat : sugarCarbonMat);
+                atom.position.copy(pt);
+                sg.add(atom);
+            }
+            for (let k = 0; k < 5; k++) {
+                sg.add(createBondCylinder(ringPts[k], ringPts[(k + 1) % 5], 0.024, covBondMat, 7));
+            }
+            const c5 = ringPts[4].clone().add(new THREE.Vector3(-0.11, 0.11, 0.03));
+            const c5Atom = new THREE.Mesh(atomSmallGeom, sugarCarbonMat);
+            c5Atom.position.copy(c5);
+            sg.add(c5Atom, createBondCylinder(ringPts[4], c5, 0.022, covBondMat, 6));
+            return sg;
+        };
+
+        // 2) Actual Tetrahedral PO4 Phosphate Group (central golden Phosphorus + 4 tetrahedral red Oxygens)
+        const tetraDirs = [
+            new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(0.145),
+            new THREE.Vector3(1, -1, -1).normalize().multiplyScalar(0.145),
+            new THREE.Vector3(-1, 1, -1).normalize().multiplyScalar(0.145),
+            new THREE.Vector3(-1, -1, 1).normalize().multiplyScalar(0.145),
+        ];
+        const buildPhosphateGroup = () => {
+            const pg = new THREE.Group();
+            pg.add(new THREE.Mesh(atomPhosGeom, phosphorusMat));
+            const zero = new THREE.Vector3();
+            for (const td of tetraDirs) {
+                const ox = new THREE.Mesh(atomSmallGeom, oxygenMat);
+                ox.position.copy(td);
+                pg.add(ox, createBondCylinder(zero, td, 0.024, covBondMat, 7));
+            }
+            return pg;
+        };
+
+        // 3) Actual Nitrogenous Base Rings: Pyrimidine Hexagon (T/C) vs. Fused Double-Ring Purine (A/G)
+        const buildNitrogenBase = (kind: 'A' | 'T' | 'G' | 'C') => {
+            const bg = new THREE.Group();
+            const isPurine = kind === 'A' || kind === 'G';
+            const bMat = baseColorMats[kind];
+
+            if (!isPurine) {
+                const hexR = 0.165;
+                const hexPts: THREE.Vector3[] = [];
+                for (let k = 0; k < 6; k++) {
+                    const ang = (k / 6) * Math.PI * 2;
+                    const p = new THREE.Vector3(0.17 + Math.cos(ang) * hexR, Math.sin(ang) * hexR * 0.92, 0);
+                    hexPts.push(p);
+                    const at = new THREE.Mesh(atomSmallGeom, k === 2 || k === 4 ? nitrogenMat : bMat);
+                    at.position.copy(p);
+                    bg.add(at);
+                }
+                for (let k = 0; k < 6; k++) {
+                    bg.add(createBondCylinder(hexPts[k], hexPts[(k + 1) % 6], 0.024, bMat, 7));
+                }
+            } else {
+                const hexR = 0.155;
+                const hexCenter = new THREE.Vector3(0.39, 0, 0);
+                const hexPts: THREE.Vector3[] = [];
+                for (let k = 0; k < 6; k++) {
+                    const ang = ((k * 60 + 30) * Math.PI) / 180;
+                    const p = new THREE.Vector3(hexCenter.x + Math.cos(ang) * hexR, Math.sin(ang) * hexR, 0);
+                    hexPts.push(p);
+                    const at = new THREE.Mesh(atomSmallGeom, k === 0 || k === 5 ? nitrogenMat : bMat);
+                    at.position.copy(p);
+                    bg.add(at);
+                }
+                for (let k = 0; k < 6; k++) {
+                    bg.add(createBondCylinder(hexPts[k], hexPts[(k + 1) % 6], 0.024, bMat, 7));
+                }
+                const pTop = new THREE.Vector3(0.14, 0.125, 0);
+                const pApex = new THREE.Vector3(0.03, 0.0, 0);
+                const pBot = new THREE.Vector3(0.14, -0.125, 0);
+                for (const [idxP, pt] of [[0, pTop], [1, pApex], [2, pBot]] as const) {
+                    const at = new THREE.Mesh(atomSmallGeom, idxP !== 1 ? nitrogenMat : bMat);
+                    at.position.copy(pt);
+                    bg.add(at);
+                }
+                bg.add(
+                    createBondCylinder(hexPts[2], pTop, 0.023, bMat, 7),
+                    createBondCylinder(pTop, pApex, 0.023, bMat, 7),
+                    createBondCylinder(pApex, pBot, 0.023, bMat, 7),
+                    createBondCylinder(pBot, hexPts[3], 0.023, bMat, 7),
+                );
+            }
+            return bg;
+        };
+
+        interface ChemSubunit {
             grp: THREE.Group;
             sepPos: THREE.Vector3;
             dockPos: THREE.Vector3;
+            sepQuat: THREE.Quaternion;
+            dockQuat: THREE.Quaternion;
             isHero: boolean;
             seed: number;
-        }> = [];
+        }
+        const subunits: ChemSubunit[] = [];
+        const lockMeshes: THREE.Object3D[] = [];
 
-        const solidRungs: Array<{ obj: THREE.Object3D; base: THREE.Vector3; seed: number }> = [];
-        const beadGeom = new THREE.SphereGeometry(0.155, 14, 14);
-        let dnaAnchor: THREE.Object3D = helixGroup;
+        const makeRandomQuat = () => {
+            const e = new THREE.Euler(rand() * Math.PI * 2, rand() * Math.PI * 2, rand() * Math.PI * 2);
+            return new THREE.Quaternion().setFromEuler(e);
+        };
 
-        const rungSteps = 14;
+        const rungSteps = 11;
+        const sugarCenters1: THREE.Vector3[] = [];
+        const sugarCenters2: THREE.Vector3[] = [];
+        const steadyDnaAnchor = new THREE.Object3D();
+
+        const xAxis = new THREE.Vector3(1, 0, 0);
+        const yAxis = new THREE.Vector3(0, 1, 0);
+        const zAxis = new THREE.Vector3(0, 0, 1);
+
         for (let r = 0; r < rungSteps; r++) {
             const u = (r + 0.5) / rungSteps;
             const y = (u - 0.5) * height;
             const a = u * Math.PI * 2 * turns;
-            const p1 = new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius);
-            const p2 = new THREE.Vector3(Math.cos(a + Math.PI) * radius, y, Math.sin(a + Math.PI) * radius);
-            const mid = new THREE.Vector3(0, y, 0);
 
-            const pairType = r % 2 === 0 ? [0, 1] : [2, 3];
-            const r1 = createBondCylinder(p1, mid.clone().lerp(p1, 0.06), 0.072, baseMats[pairType[0]], 10);
-            const r2 = createBondCylinder(p2, mid.clone().lerp(p2, 0.06), 0.072, baseMats[pairType[1]], 10);
-            const b1 = new THREE.Mesh(beadGeom, bbMat1);
-            b1.position.copy(p1);
-            const b2 = new THREE.Mesh(beadGeom, bbMat2);
-            b2.position.copy(p2);
-            helixGroup.add(r1, r2, b1, b2);
-            if (r === 7) dnaAnchor = r1;
+            const sPos1 = new THREE.Vector3(Math.cos(a) * sugarRadius, y, Math.sin(a) * sugarRadius);
+            const sPos2 = new THREE.Vector3(Math.cos(a + Math.PI) * sugarRadius, y, Math.sin(a + Math.PI) * sugarRadius);
+            sugarCenters1.push(sPos1);
+            sugarCenters2.push(sPos2);
 
-            solidRungs.push(
-                { obj: r1, base: r1.position.clone(), seed: r * 4 + 1 },
-                { obj: r2, base: r2.position.clone(), seed: r * 4 + 2 },
-                { obj: b1, base: p1.clone(), seed: r * 4 + 3 },
-                { obj: b2, base: p2.clone(), seed: r * 4 + 4 },
-            );
+            if (r === 5) {
+                steadyDnaAnchor.position.copy(sPos1);
+                helixGroup.add(steadyDnaAnchor);
+            }
 
-            // Two complementary nucleotide molecules per DNA rung!
-            for (const [sideIdx, dockP] of [[0, p1.clone().lerp(mid, 0.42)], [1, p2.clone().lerp(mid, 0.42)]] as const) {
-                const isHero = r === 7 && sideIdx === 0;
-                const mUnit = makeMiniMolecule(baseMats[pairType[sideIdx]]);
+            const pairChoices: Array<['A' | 'T' | 'G' | 'C', 'A' | 'T' | 'G' | 'C', number]> = [
+                ['A', 'T', 2],
+                ['G', 'C', 3],
+                ['T', 'A', 2],
+                ['C', 'G', 3],
+            ];
+            const [kind1, kind2, hBondCount] = pairChoices[r % 4];
+
+            for (const [side, sPos, ang] of [[0, sPos1, a], [1, sPos2, a + Math.PI]] as const) {
+                const sugarGrp = buildDeoxyriboseSugar();
+                const dockQ = new THREE.Quaternion().setFromAxisAngle(yAxis, -ang + Math.PI * 0.5);
+                dockQ.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, side === 0 ? 0.35 : -0.35));
+
+                const sepPos = new THREE.Vector3((rand() - 0.5) * 6.4, (rand() - 0.5) * 3.8, (rand() - 0.5) * 4.0);
+                sugarGrp.position.copy(sPos);
+                sugarGrp.quaternion.copy(dockQ);
+                helixGroup.add(sugarGrp);
+                subunits.push({
+                    grp: sugarGrp,
+                    sepPos,
+                    dockPos: sPos.clone(),
+                    sepQuat: makeRandomQuat(),
+                    dockQuat: dockQ,
+                    isHero: false,
+                    seed: 100 + r * 6 + side,
+                });
+            }
+
+            const inward1 = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).normalize();
+            const perpBinorm = new THREE.Vector3().crossVectors(inward1, yAxis).normalize();
+            const basis1 = new THREE.Matrix4().makeBasis(inward1, perpBinorm, new THREE.Vector3().crossVectors(inward1, perpBinorm));
+            const baseQ1 = new THREE.Quaternion().setFromRotationMatrix(basis1);
+
+            const inward2 = inward1.clone().negate();
+            const basis2 = new THREE.Matrix4().makeBasis(inward2, perpBinorm, new THREE.Vector3().crossVectors(inward2, perpBinorm));
+            const baseQ2 = new THREE.Quaternion().setFromRotationMatrix(basis2);
+
+            const bDock1 = sPos1.clone().addScaledVector(inward1, 0.36);
+            const bDock2 = sPos2.clone().addScaledVector(inward2, 0.36);
+
+            const glyc1 = createBondCylinder(sPos1, bDock1, 0.026, esterBondMat, 7);
+            const glyc2 = createBondCylinder(sPos2, bDock2, 0.026, esterBondMat, 7);
+            helixGroup.add(glyc1, glyc2);
+            lockMeshes.push(glyc1, glyc2);
+
+            for (const [side, kind, bDock, bQ] of [
+                [0, kind1, bDock1, baseQ1],
+                [1, kind2, bDock2, baseQ2],
+            ] as const) {
+                const isHero = r === 5 && side === 1;
+                const baseGrp = buildNitrogenBase(kind);
                 const sepPos = isHero
                     ? new THREE.Vector3(0, 0, 0)
-                    : new THREE.Vector3((rand() - 0.5) * 6.8, (rand() - 0.5) * 3.6, (rand() - 0.5) * 4.2);
-                mUnit.position.copy(dockP);
-                helixGroup.add(mUnit);
-                molUnits.push({ grp: mUnit, sepPos, dockPos: dockP, isHero, seed: 200 + molUnits.length });
+                    : new THREE.Vector3((rand() - 0.5) * 6.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 4.2);
+                const sepQuat = isHero ? new THREE.Quaternion().setFromAxisAngle(zAxis, -0.22) : makeRandomQuat();
+
+                baseGrp.position.copy(bDock);
+                baseGrp.quaternion.copy(bQ);
+                helixGroup.add(baseGrp);
+                subunits.push({
+                    grp: baseGrp,
+                    sepPos,
+                    dockPos: bDock.clone(),
+                    sepQuat,
+                    dockQuat: bQ,
+                    isHero,
+                    seed: 300 + r * 4 + side,
+                });
+            }
+
+            const tip1 = sPos1.clone().addScaledVector(inward1, kind1 === 'A' || kind1 === 'G' ? 0.92 : 0.72);
+            const tip2 = sPos2.clone().addScaledVector(inward2, kind2 === 'A' || kind2 === 'G' ? 0.92 : 0.72);
+            for (let hb = 0; hb < hBondCount; hb++) {
+                const lateral = (hb - (hBondCount - 1) * 0.5) * 0.095;
+                const hStart = tip1.clone().addScaledVector(perpBinorm, lateral);
+                const hEnd = tip2.clone().addScaledVector(perpBinorm, lateral);
+                for (let d = 1; d <= 3; d++) {
+                    const dot = new THREE.Mesh(hDotGeom, hBondMat);
+                    dot.position.lerpVectors(hStart, hEnd, d / 4);
+                    helixGroup.add(dot);
+                    lockMeshes.push(dot);
+                }
             }
         }
 
-        // 10 Amino-acid molecules docking along the folded protein curve!
-        for (let k = 0; k < 10; k++) {
-            const dockP = protCurve.getPointAt(k / 10);
-            const mUnit = makeMiniMolecule(protMat);
-            const sepPos = new THREE.Vector3((rand() - 0.5) * 6.4, (rand() - 0.5) * 4.4, (rand() - 0.5) * 4.4);
-            mUnit.position.copy(dockP);
-            helixGroup.add(mUnit);
-            molUnits.push({ grp: mUnit, sepPos, dockPos: dockP, isHero: false, seed: 400 + k });
+        for (let r = 0; r < rungSteps - 1; r++) {
+            const uMid = (r + 1) / rungSteps;
+            const yMid = (uMid - 0.5) * height;
+            const aMid = uMid * Math.PI * 2 * turns;
+
+            for (const [side, sArr, ang] of [
+                [0, sugarCenters1, aMid],
+                [1, sugarCenters2, aMid + Math.PI],
+            ] as const) {
+                const pDock = new THREE.Vector3(Math.cos(ang) * phosRadius, yMid, Math.sin(ang) * phosRadius);
+                const phosGrp = buildPhosphateGroup();
+                const dockQ = new THREE.Quaternion().setFromAxisAngle(yAxis, ang);
+                const sepPos = new THREE.Vector3((rand() - 0.5) * 6.5, (rand() - 0.5) * 3.8, (rand() - 0.5) * 4.0);
+                phosGrp.position.copy(pDock);
+                phosGrp.quaternion.copy(dockQ);
+                helixGroup.add(phosGrp);
+                subunits.push({
+                    grp: phosGrp,
+                    sepPos,
+                    dockPos: pDock.clone(),
+                    sepQuat: makeRandomQuat(),
+                    dockQuat: dockQ,
+                    isHero: false,
+                    seed: 500 + r * 4 + side,
+                });
+
+                const bA = createBondCylinder(sArr[r], pDock, 0.028, esterBondMat, 7);
+                const bB = createBondCylinder(pDock, sArr[r + 1], 0.028, esterBondMat, 7);
+                helixGroup.add(bA, bB);
+                lockMeshes.push(bA, bB);
+            }
         }
+
+        const trace1 = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sugarCenters1), 72, 0.032, 8, false),
+            strandRibbonMat1,
+        );
+        const trace2 = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sugarCenters2), 72, 0.032, 8, false),
+            strandRibbonMat2,
+        );
+        const protPts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 64; i++) {
+            const pt = (i / 64) * Math.PI * 2;
+            const pr = 1.98 + 0.24 * Math.sin(pt * 3);
+            protPts.push(new THREE.Vector3(Math.cos(pt * 1.5) * pr, Math.sin(pt * 2) * 1.65, Math.sin(pt * 1.5) * pr));
+        }
+        const protTube = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(protPts, true), 96, 0.055, 10, true),
+            protMat,
+        );
+        helixGroup.add(trace1, trace2, protTube);
+        lockMeshes.push(trace1, trace2, protTube);
+
+        const qInterp = new THREE.Quaternion();
 
         return {
             group,
-            anchorObject: dnaAnchor,
+            anchorObject: steadyDnaAnchor,
             anchorScale: 0.14,
             handlesIncomingTransition: true,
             update(t, weight = 1.0, assemblyMix = 1.0) {
-                const dock = smooth01(0.06, 0.84, assemblyMix);
-                const sibFade = smooth01(0.03, 0.28, assemblyMix);
-                const solidify = smooth01(0.76, 0.99, assemblyMix) * weight;
-                const molKeep = smooth01(0.0, 0.26, assemblyMix) * (1.0 - smooth01(0.8, 0.99, assemblyMix)) * weight;
+                const dock = smooth01(0.05, 0.85, assemblyMix);
+                const heroIn = smooth01(0.0, 0.24, assemblyMix);
+                const sibFade = smooth01(0.04, 0.34, assemblyMix);
+                const bondLock = smooth01(0.7, 0.96, assemblyMix) * weight;
 
-                // Ambient rotation must never multiply elapsed `t` by `dock` (which caused 360° wheel-step spin!)
-                helixGroup.rotation.y = t * 0.35;
-                brownianOffset(t, 601, 2.6, 0.08 * dock, tmpV);
+                helixGroup.rotation.y = t * 0.32;
+                brownianOffset(t, 601, 2.4, 0.055 * dock, tmpV);
                 helixGroup.position.copy(tmpV);
 
-                // Solid polymerized tubes/rungs appear ONLY as docking completes!
-                for (const m of [bbMat1, bbMat2, protMat, ...baseMats]) {
-                    m.opacity = solidify;
-                    m.depthWrite = solidify > 0.55;
+                const subAlpha = heroIn * weight;
+                for (const m of [
+                    sugarCarbonMat,
+                    oxygenMat,
+                    phosphorusMat,
+                    nitrogenMat,
+                    covBondMat,
+                    baseColorMats.A,
+                    baseColorMats.T,
+                    baseColorMats.G,
+                    baseColorMats.C,
+                ]) {
+                    m.opacity = subAlpha;
+                    m.depthWrite = subAlpha > 0.55;
                 }
-                rail1.visible = solidify > 0.01;
-                rail2.visible = solidify > 0.01;
-                protTube.visible = solidify > 0.01;
 
-                for (const sr of solidRungs) {
-                    sr.obj.visible = solidify > 0.01;
-                    if (sr.obj.visible) {
-                        brownianOffset(t, sr.seed, 3.2, 0.045, tmpV);
-                        sr.obj.position.copy(sr.base).add(tmpV);
-                    }
+                for (const m of [esterBondMat, hBondMat, protMat, strandRibbonMat1, strandRibbonMat2]) {
+                    m.opacity = bondLock;
+                    m.depthWrite = bondLock > 0.55;
+                }
+                const showLocks = bondLock > 0.01;
+                for (const lm of lockMeshes) {
+                    lm.visible = showLocks;
                 }
 
-                // 38 full multi-atom molecules swarm and dock into the double helix & protein fold!
-                for (const m of [miniC, miniO, miniN, miniBond]) {
-                    m.opacity = molKeep;
-                    m.depthWrite = molKeep > 0.55;
-                }
-                sharedCloudMat.uniforms.uFade.value = molKeep;
-
-                for (const mu of molUnits) {
-                    const show = molKeep > 0.01 && (mu.isHero || sibFade > 0.02);
-                    mu.grp.visible = show;
+                for (const su of subunits) {
+                    const show = subAlpha > 0.01 && (su.isHero || sibFade > 0.02);
+                    su.grp.visible = show;
                     if (show) {
-                        mu.grp.position.lerpVectors(mu.sepPos, mu.dockPos, dock);
-                        brownianOffset(t, mu.seed, 3.3, 0.095, tmpV);
-                        mu.grp.position.add(tmpV);
-                        mu.grp.rotation.set(tmpV.y * 4, t * 1.4 + mu.seed, tmpV.x * 4);
-                        const s = mu.isHero ? 3.8 - dock * 2.8 : sibFade;
-                        mu.grp.scale.setScalar(Math.max(0.01, s));
+                        su.grp.position.lerpVectors(su.sepPos, su.dockPos, dock);
+                        const jitterAmp = 0.095 - dock * 0.068;
+                        brownianOffset(t, su.seed, 3.1, jitterAmp, tmpV);
+                        su.grp.position.add(tmpV);
+
+                        qInterp.slerpQuaternions(su.sepQuat, su.dockQuat, dock);
+                        su.grp.quaternion.copy(qInterp);
+
+                        const s = su.isHero ? 3.2 - dock * 2.2 : sibFade;
+                        su.grp.scale.setScalar(Math.max(0.01, s));
                     }
                 }
             },
@@ -1377,17 +1572,17 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 7) {
-        // 7: Organelles — Cutaway Organelle crowded with Multi-Sphere Molecular Clusters in FAST Brownian motion!
+        // 7: Organelles — Cutaway Organelle crowded with Multi-Sphere Molecular Clusters (matte, zero Phong wash)
         const mitoGroup = new THREE.Group();
         mitoGroup.rotation.z = 0.16;
 
-        const shellMat = createFresnelShellMaterial(0x3ce6a4, 2.1, 0.05, 0.58);
+        const shellMat = createFresnelShellMaterial(0x2eb882, 2.5, 0.02, 0.34);
         shellMat.userData.keepDepthWriteOff = true;
         const shellGeom = new THREE.SphereGeometry(1.55, 42, 32);
         shellGeom.scale(1.75, 1.05, 1.05);
         mitoGroup.add(new THREE.Mesh(shellGeom, shellMat));
 
-        const backCupMat = createBioSolidMaterial(0x16785c, 0x05281e, 0.25);
+        const backCupMat = createBioSolidMaterial(0x0f4d3b, 0x03140e, 0.04);
         backCupMat.side = THREE.DoubleSide;
         const backCupGeom = new THREE.SphereGeometry(1.52, 36, 28, Math.PI * 0.96, Math.PI * 1.08);
         backCupGeom.scale(1.75, 1.05, 1.05);
@@ -1395,15 +1590,15 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
         const rand = mulberry32(77077);
         const clusterPalettes = [
-            createBioSolidMaterial(0x3ce6a4, 0x0c4a32, 0.32),
-            createBioSolidMaterial(0xff9f43, 0x5c2c00, 0.35),
-            createBioSolidMaterial(0x4ea8de, 0x10385c, 0.35),
-            createBioSolidMaterial(0xb388ff, 0x381866, 0.35),
-            createBioSolidMaterial(0xff6b8b, 0x5c1428, 0.35),
+            createBioSolidMaterial(0x28b882, 0x062419, 0.04),
+            createBioSolidMaterial(0xd97f2b, 0x2b1500, 0.04),
+            createBioSolidMaterial(0x3a88b8, 0x081d2e, 0.04),
+            createBioSolidMaterial(0x8e66d6, 0x1b0c33, 0.04),
+            createBioSolidMaterial(0xd65470, 0x2e0a14, 0.04),
         ];
         const subSphereGeom = new THREE.SphereGeometry(0.15, 16, 16);
         const smallAtomGeom = new THREE.SphereGeometry(0.08, 12, 12);
-        const atpMat = createBioSolidMaterial(0xffd166, 0xcc7700, 0.75);
+        const atpMat = createBioSolidMaterial(0xe0b24c, 0x3b2300, 0.12);
 
         const clusters: Array<{ grp: THREE.Group; base: THREE.Vector3; seed: number; amp: number; rotSpeed: number }> = [];
         const steadyClusterAnchor = new THREE.Object3D();
@@ -1473,18 +1668,18 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         };
     }
 
-    // 8: The Living Cell — Densely Packed, Busy iJEP-style Living Metropolis!
+    // 8: The Living Cell — Busy Living Metropolis with grounded matte shading & clear glass membrane!
     const rand = mulberry32(88088);
-    const cellMembraneMat = createFresnelShellMaterial(0x38e8a8, 2.0, 0.07, 0.72);
+    const cellMembraneMat = createFresnelShellMaterial(0x28b882, 2.6, 0.018, 0.38);
     cellMembraneMat.userData.keepDepthWriteOff = true;
     const cellMembrane = new THREE.Mesh(new THREE.SphereGeometry(2.65, 56, 56), cellMembraneMat);
     group.add(cellMembrane);
 
-    const innerMembraneMat = createFresnelShellMaterial(0x18a8b8, 2.8, 0.02, 0.36);
+    const innerMembraneMat = createFresnelShellMaterial(0x16808c, 3.0, 0.008, 0.18);
     innerMembraneMat.userData.keepDepthWriteOff = true;
     group.add(new THREE.Mesh(new THREE.SphereGeometry(2.53, 42, 42), innerMembraneMat));
 
-    const receptorMat = createBioSolidMaterial(0x52f2c2, 0x11664c, 0.32);
+    const receptorMat = createBioSolidMaterial(0x38b892, 0x083324, 0.04);
     const receptorGeom = new THREE.CapsuleGeometry(0.055, 0.2, 6, 10);
     for (let r = 0; r < 44; r++) {
         const phi = Math.acos(1 - (2 * (r + 0.5)) / 44);
@@ -1497,18 +1692,18 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     }
 
     const nucleusPos = new THREE.Vector3(-0.35, 0.15, 0.08);
-    const nucleusShellMat = createFresnelShellMaterial(0x9b7bff, 1.8, 0.28, 0.75);
+    const nucleusShellMat = createFresnelShellMaterial(0x7c5ce0, 2.3, 0.06, 0.42);
     nucleusShellMat.userData.keepDepthWriteOff = true;
     const nucleus = new THREE.Mesh(new THREE.SphereGeometry(0.88, 36, 36), nucleusShellMat);
     nucleus.position.copy(nucleusPos);
     group.add(nucleus);
 
-    const nucleolusMat = createBioSolidMaterial(0xc89eff, 0x5c28aa, 0.65);
+    const nucleolusMat = createBioSolidMaterial(0x9a6ee2, 0x26104a, 0.12);
     const nucleolus = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 24), nucleolusMat);
     nucleolus.position.copy(nucleusPos).add(new THREE.Vector3(-0.1, 0.08, 0.05));
     group.add(nucleolus);
 
-    const erMat = createBioSolidMaterial(0x24bfd1, 0x0b4455, 0.32);
+    const erMat = createBioSolidMaterial(0x1d93a3, 0x05222b, 0.04);
     erMat.side = THREE.DoubleSide;
     for (let layer = 0; layer < 4; layer++) {
         const erGeom = new THREE.SphereGeometry(1.04 + layer * 0.13, 28, 20, Math.PI * 0.62, Math.PI * 0.75, 0.35, Math.PI * 0.58);
@@ -1518,7 +1713,7 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         group.add(er);
     }
 
-    const golgiMat = createBioSolidMaterial(0xff7e67, 0x661c10, 0.35);
+    const golgiMat = createBioSolidMaterial(0xd9624c, 0x330d07, 0.05);
     for (let g = 0; g < 5; g++) {
         const disk = new THREE.Mesh(new THREE.TorusGeometry(0.34 + g * 0.05, 0.055, 10, 28, Math.PI * 1.15), golgiMat);
         disk.position.set(1.05 + g * 0.06, -0.35 + g * 0.09, 0.45);
@@ -1526,10 +1721,10 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         group.add(disk);
     }
 
-    const tubeMat = createBioSolidMaterial(0x289988, 0x0a3830, 0.25);
-    tubeMat.opacity = 0.48;
+    const tubeMat = createBioSolidMaterial(0x1e7568, 0x051c18, 0.04);
+    tubeMat.opacity = 0.36;
     tubeMat.userData.keepDepthWriteOff = true;
-    const cargoMat = createBioSolidMaterial(0xffe066, 0xcc8800, 0.8);
+    const cargoMat = createBioSolidMaterial(0xe0be4a, 0x452d00, 0.16);
     const cargoGeom = new THREE.SphereGeometry(0.085, 12, 12);
 
     const cargos: Array<{ m: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; speed: number; offset: number; seed: number }> = [];
@@ -1557,9 +1752,9 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         }
     }
 
-    const miniMitoMat = createBioSolidMaterial(0xff9f43, 0x6e2f00, 0.45);
+    const miniMitoMat = createBioSolidMaterial(0xd97d2b, 0x361700, 0.06);
     const miniMitoGeom = new THREE.CapsuleGeometry(0.16, 0.32, 10, 14);
-    const riboMat = createBioSolidMaterial(0x64dfdf, 0x125566, 0.45);
+    const riboMat = createBioSolidMaterial(0x46b5b5, 0x0a2b33, 0.06);
     const riboGeom = new THREE.DodecahedronGeometry(0.11, 0);
 
     const steadyMitoAnchor = new THREE.Object3D();
@@ -1597,10 +1792,11 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         group,
         anchorObject: steadyMitoAnchor,
         anchorScale: 0.15,
-        update(t) {
+        update(t, weight = 1.0) {
             const breathe = 1 + 0.02 * Math.sin(t * 2.2);
             cellMembrane.scale.set(breathe, 1 / Math.sqrt(breathe), breathe);
             cytoCloud.mat.uniforms.uTime.value = t * 0.28;
+            cytoCloud.mat.uniforms.uFade.value = 0.18 * weight;
 
             for (const cg of cargos) {
                 const u = (t * cg.speed + cg.offset) % 1;

@@ -21,10 +21,20 @@ export interface StageDiorama {
     update: (time: number, weight: number, assemblyMix?: number) => void;
 }
 
+let brownianEnabled = true;
+
+export function setBrownianEnabled(enabled: boolean) {
+    brownianEnabled = enabled;
+}
+
+export function isBrownianEnabled(): boolean {
+    return brownianEnabled;
+}
+
 /**
  * Multi-harmonic non-repeating 3D Brownian thermal/quantum jitter vector.
  * Uses incommensurate irrational frequencies so motion feels genuinely stochastic and lively
- * rather than smooth "ping-pong" sinusoidal bobbing.
+ * rather than smooth "ping-pong" sinusoidal bobbing. Returns (0,0,0) when Brownian toggle is off.
  */
 export function brownianOffset(
     time: number,
@@ -33,6 +43,9 @@ export function brownianOffset(
     amplitude = 0.05,
     out = new THREE.Vector3(),
 ): THREE.Vector3 {
+    if (!brownianEnabled) {
+        return out.set(0, 0, 0);
+    }
     const t = time * speed;
     const s1 = seed * 13.71;
     const s2 = seed * 29.37;
@@ -168,41 +181,41 @@ export function createPlasmaOrbMaterial(
 }
 
 /**
- * Velvety matte / soft-clay biological & molecular PBR material (iJEP subsurface look, zero plastic Phong glare).
+ * Velvety matte / soft-clay biological & molecular PBR material (deep sculptural shadow contrast, zero plastic Phong glare).
  */
 export function createBioSolidMaterial(
     color: THREE.ColorRepresentation,
     emissive: THREE.ColorRepresentation = 0x000000,
-    emissiveIntensity = 0.22,
-    roughness = 0.74,
+    emissiveIntensity = 0.05,
+    roughness = 0.82,
 ): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
         color,
         emissive,
-        emissiveIntensity,
-        roughness: Math.max(0.58, roughness),
-        metalness: 0.03,
-        envMapIntensity: 0.28,
+        emissiveIntensity: Math.min(0.28, emissiveIntensity),
+        roughness: Math.max(0.74, roughness),
+        metalness: 0.02,
+        envMapIntensity: 0.14,
         transparent: true,
         opacity: 1.0,
     });
 }
 
-/** Satin-anodized hardware material (softened reflections so metal reads tactile, not mirror-glare) */
+/** Dark-satin anodized hardware material (crisp geometric facets without bright Phong specular wash) */
 export function createHardwareMaterial(
     color: THREE.ColorRepresentation,
-    metalness = 0.62,
-    roughness = 0.44,
+    metalness = 0.45,
+    roughness = 0.62,
     emissive: THREE.ColorRepresentation = 0x000000,
-    emissiveIntensity = 0.14,
+    emissiveIntensity = 0.05,
 ): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
         color,
-        metalness: Math.min(0.72, metalness),
-        roughness: Math.max(0.36, roughness),
-        envMapIntensity: 0.42,
+        metalness: Math.min(0.52, metalness),
+        roughness: Math.max(0.54, roughness),
+        envMapIntensity: 0.2,
         emissive,
-        emissiveIntensity,
+        emissiveIntensity: Math.min(0.22, emissiveIntensity),
         transparent: true,
         opacity: 1.0,
     });

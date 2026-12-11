@@ -116,7 +116,7 @@ export class ObservatoryEngine {
         const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         this.renderer.setPixelRatio(dpr);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.12;
+        this.renderer.toneMappingExposure = 0.92;
 
         this.initStudioLighting();
         this.initStarfield();
@@ -130,20 +130,20 @@ export class ObservatoryEngine {
     }
 
     private initStudioLighting() {
-        // 3-point cinema lighting + IBL environment reflections for velvety matte subsurface & glass depth
-        const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x161224, 1.15);
+        // Grounded matte sculptural lighting (rich shadow falloff, zero frontal Phong wash)
+        const hemi = new THREE.HemisphereLight(0xc2d8f2, 0x0b0a14, 0.46);
         this.scene.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xf4f8ff, 1.35);
-        keyLight.position.set(5.5, 7.5, 6.5);
+        const keyLight = new THREE.DirectionalLight(0xf2f6ff, 1.02);
+        keyLight.position.set(5.5, 7.5, 5.5);
         this.scene.add(keyLight);
 
-        this.rimLight = new THREE.DirectionalLight(0x56c4ff, 1.25);
+        this.rimLight = new THREE.DirectionalLight(0x56c4ff, 0.68);
         this.rimLight.position.set(-6.0, 3.5, -5.5);
         this.scene.add(this.rimLight);
 
-        this.fillPointLight = new THREE.PointLight(0xffcf70, 0.95, 16);
-        this.fillPointLight.position.set(0, 0.4, 2.6);
+        this.fillPointLight = new THREE.PointLight(0xffcf70, 0.24, 14);
+        this.fillPointLight.position.set(-3.2, -2.0, 2.8);
         this.scene.add(this.fillPointLight);
 
         if (this.renderer && !this.isSoftwareRenderer) {
@@ -242,7 +242,7 @@ export class ObservatoryEngine {
         const renderPass = new RenderPass(this.scene, this.camera);
         this.composer.addPass(renderPass);
 
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.36, 0.72);
+        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.28, 0.9);
         this.composer.addPass(this.bloomPass);
 
         const outputPass = new OutputPass();
@@ -309,6 +309,10 @@ export class ObservatoryEngine {
 
     public getTargetZ(): number {
         return this.targetZ;
+    }
+
+    public markDirty() {
+        this.dirty = true;
     }
 
     public triggerCatalystPulse(hexColor: string) {
