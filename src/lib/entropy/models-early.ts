@@ -814,6 +814,8 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
 
         const originZero = new THREE.Vector3();
         const lerpPos = new THREE.Vector3();
+        const nucEuler = new THREE.Euler();
+        const rotBoundPos = new THREE.Vector3();
 
         return {
             group,
@@ -837,13 +839,14 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
                 opaqueNeutronMat.opacity = solidify;
                 opaqueNeutronMat.depthWrite = solidify > 0.55;
 
-                // Rotate bound nucleus progressively as binding locks in
-                nucleusGroup.rotation.y = t * 0.95 * bind;
-                nucleusGroup.rotation.x = t * 0.6 * bind;
+                // Rotate only the compact central target seats (never `t * bind` on the group!),
+                // so mouse-wheel scrubbing moves all 12 nucleons radially inward/outward with zero spin!
+                nucEuler.set(t * 0.6, t * 0.95, 0);
 
                 const hadronScale = 1.0 - bind * 0.48; // 0.54 radius -> 0.28 bound nucleon radius!
                 for (const cn of compositeNucleons) {
-                    lerpPos.lerpVectors(cn.sepPos, cn.boundPos, bind);
+                    rotBoundPos.copy(cn.boundPos).applyEuler(nucEuler);
+                    lerpPos.lerpVectors(cn.sepPos, rotBoundPos, bind);
                     brownianOffset(t, cn.seed, 2.6, 0.14 - bind * 0.085, tmpV);
                     cn.wrap.position.copy(lerpPos).add(tmpV);
                     cn.wrap.scale.setScalar(hadronScale);
@@ -1328,7 +1331,8 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
                 const solidify = smooth01(0.76, 0.99, assemblyMix) * weight;
                 const molKeep = smooth01(0.0, 0.26, assemblyMix) * (1.0 - smooth01(0.8, 0.99, assemblyMix)) * weight;
 
-                helixGroup.rotation.y = t * 0.35 * dock;
+                // Ambient rotation must never multiply elapsed `t` by `dock` (which caused 360° wheel-step spin!)
+                helixGroup.rotation.y = t * 0.35;
                 brownianOffset(t, 601, 2.6, 0.08 * dock, tmpV);
                 helixGroup.position.copy(tmpV);
 
