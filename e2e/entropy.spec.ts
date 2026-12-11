@@ -108,6 +108,13 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     });
     await captureDesktopShot('m02b-molecules-into-dna');
 
+    // Mid-transition z = 5.55 -> DNA helix shrinking into mtDNA nucleoid as 2,400 folded proteins assemble the Organelle
+    await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
+        el.value = '5.55';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await captureDesktopShot('m02c-dna-into-organelle');
+
     // Mid-transition z = 6.62 -> Organelle slotting into Mitochondrion #0 of Living Cell
     await page.locator('#z-slider').evaluate((el: HTMLInputElement) => {
         el.value = '6.62';

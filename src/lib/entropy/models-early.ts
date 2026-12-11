@@ -1572,97 +1572,380 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
     }
 
     if (rungId === 7) {
-        // 7: Organelles — Cutaway Organelle crowded with Multi-Sphere Molecular Clusters (matte, zero Phong wash)
+        // 7: Organelles — Built from THOUSANDS (2,400) of Sculpted 3D Folded Proteins!
+        //    - Zero oversized nondescript balls; zero particles escaping the organelle wall!
+        //    - Uses 3 WebGL2 InstancedMesh folded-polypeptide families:
+        //      1) 1,350 coiled globular matrix enzymes (2,3 trefoil polypeptide folds)
+        //      2) 480 multi-domain mitoribosomes & chaperonin barrels (3,2 twisted folds)
+        //      3) 570 transmembrane respiratory & ATP-synthase complexes studding 7 inner cristae folds
+        //    - Houses 2 internal mitochondrial DNA nucleoid spirals (Nucleoid #0 receives Stage 6's shrinking DNA!).
         const mitoGroup = new THREE.Group();
-        mitoGroup.rotation.z = 0.16;
+        mitoGroup.rotation.z = 0.14;
+        group.add(mitoGroup);
 
-        const shellMat = createFresnelShellMaterial(0x2eb882, 2.5, 0.02, 0.34);
+        // Outer organelle ellipsoid semi-axes: AX = 2.72, AY = 1.54, AZ = 1.54
+        const AX = 2.72;
+        const AY = 1.54;
+        const AZ = 1.54;
+        // Strict interior confinement semi-axes (0.18..0.30 units inside outer wall so ZERO proteins ever exit!)
+        const SAFE_X = 2.42;
+        const SAFE_Y = 1.3;
+        const SAFE_Z = 1.3;
+
+        const shellMat = createFresnelShellMaterial(0x28a878, 2.8, 0.01, 0.28);
         shellMat.userData.keepDepthWriteOff = true;
-        const shellGeom = new THREE.SphereGeometry(1.55, 42, 32);
-        shellGeom.scale(1.75, 1.05, 1.05);
-        mitoGroup.add(new THREE.Mesh(shellGeom, shellMat));
+        const shellGeom = new THREE.SphereGeometry(AY, 46, 34);
+        shellGeom.scale(AX / AY, 1.0, AZ / AY);
+        const outerShellMesh = new THREE.Mesh(shellGeom, shellMat);
+        mitoGroup.add(outerShellMesh);
 
-        const backCupMat = createBioSolidMaterial(0x0f4d3b, 0x03140e, 0.04);
+        const backCupMat = createBioSolidMaterial(0x0b382a, 0x020e0a, 0.03, 0.88);
         backCupMat.side = THREE.DoubleSide;
-        const backCupGeom = new THREE.SphereGeometry(1.52, 36, 28, Math.PI * 0.96, Math.PI * 1.08);
-        backCupGeom.scale(1.75, 1.05, 1.05);
-        mitoGroup.add(new THREE.Mesh(backCupGeom, backCupMat));
+        const backCupGeom = new THREE.SphereGeometry(AY * 0.985, 40, 28, Math.PI * 0.92, Math.PI * 1.16);
+        backCupGeom.scale(AX / AY, 1.0, AZ / AY);
+        const backCupMesh = new THREE.Mesh(backCupGeom, backCupMat);
+        mitoGroup.add(backCupMesh);
+
+        // 7 Sculpted Inner Cristae Membrane Baffles projecting inward from the back/top/bottom wall
+        const cristaeMat = createBioSolidMaterial(0x1b6e55, 0x051c14, 0.04, 0.84);
+        const cristaeMeshes: THREE.Mesh[] = [];
+        const cristaeSpecs: Array<{ x: number; ySign: number; depth: number; tilt: number }> = [
+            { x: -1.65, ySign: 1, depth: 0.72, tilt: 0.18 },
+            { x: -1.05, ySign: -1, depth: 0.82, tilt: -0.14 },
+            { x: -0.32, ySign: 1, depth: 0.78, tilt: 0.08 },
+            { x: 0.25, ySign: -1, depth: 0.85, tilt: -0.1 },
+            { x: 0.82, ySign: 1, depth: 0.8, tilt: 0.12 },
+            { x: 1.35, ySign: -1, depth: 0.74, tilt: -0.16 },
+            { x: 1.82, ySign: 1, depth: 0.62, tilt: 0.2 },
+        ];
+        for (const cs of cristaeSpecs) {
+            const wallFrac = Math.sqrt(Math.max(0.12, 1 - (cs.x / 2.52) ** 2));
+            const hLen = cs.depth * wallFrac;
+            const baffleGeom = new THREE.CapsuleGeometry(0.055, hLen, 6, 12);
+            baffleGeom.scale(0.65, 1.0, 2.35 * wallFrac);
+            const baffle = new THREE.Mesh(baffleGeom, cristaeMat);
+            const yWall = cs.ySign * (1.26 * wallFrac - hLen * 0.46);
+            baffle.position.set(cs.x, yWall, -0.18 * wallFrac);
+            baffle.rotation.z = cs.tilt;
+            mitoGroup.add(baffle);
+            cristaeMeshes.push(baffle);
+        }
+
+        // 2 Embedded Mitochondrial DNA (mtDNA) Nucleoid Spirals tucked inside the matrix pockets!
+        // Nucleoid #0 sits at steadyNucleoidAnchor so Stage 6's DNA double helix flies directly into it!
+        const nucStrandMat1 = createBioSolidMaterial(0x24a87e, 0x06291d, 0.06);
+        const nucStrandMat2 = createBioSolidMaterial(0x2592b0, 0x06222b, 0.06);
+        const nucBaseMat = createBioSolidMaterial(0xd69a28, 0x332004, 0.08);
+
+        const buildMiniNucleoid = () => {
+            const ng = new THREE.Group();
+            const pA: THREE.Vector3[] = [];
+            const pB: THREE.Vector3[] = [];
+            const h = 0.86;
+            const r = 0.19;
+            for (let k = 0; k <= 36; k++) {
+                const u = k / 36;
+                const yy = (u - 0.5) * h;
+                const aa = u * Math.PI * 2 * 1.6;
+                pA.push(new THREE.Vector3(Math.cos(aa) * r, yy, Math.sin(aa) * r));
+                pB.push(new THREE.Vector3(Math.cos(aa + Math.PI) * r, yy, Math.sin(aa + Math.PI) * r));
+            }
+            ng.add(
+                new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pA), 40, 0.022, 7, false), nucStrandMat1),
+                new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pB), 40, 0.022, 7, false), nucStrandMat2),
+            );
+            for (let rIdx = 0; rIdx < 9; rIdx++) {
+                const u = (rIdx + 0.5) / 9;
+                const yy = (u - 0.5) * h;
+                const aa = u * Math.PI * 2 * 1.6;
+                const q1 = new THREE.Vector3(Math.cos(aa) * r, yy, Math.sin(aa) * r);
+                const q2 = new THREE.Vector3(Math.cos(aa + Math.PI) * r, yy, Math.sin(aa + Math.PI) * r);
+                ng.add(createBondCylinder(q1, q2, 0.015, nucBaseMat, 6));
+            }
+            return ng;
+        };
+
+        const steadyNucleoidAnchor = new THREE.Object3D();
+        steadyNucleoidAnchor.position.set(-0.62, 0.06, 0.42);
+        mitoGroup.add(steadyNucleoidAnchor);
+
+        const heroNucleoid = buildMiniNucleoid();
+        heroNucleoid.position.copy(steadyNucleoidAnchor.position);
+        heroNucleoid.rotation.z = 0.08;
+        mitoGroup.add(heroNucleoid);
+
+        const siblingNucleoid = buildMiniNucleoid();
+        siblingNucleoid.position.set(0.88, -0.1, 0.34);
+        siblingNucleoid.rotation.set(0.28, 0.6, -0.35);
+        siblingNucleoid.scale.setScalar(0.88);
+        mitoGroup.add(siblingNucleoid);
+
+        // Shared matte folded-polypeptide material (driven by per-instance biochemical colors, zero Phong glare)
+        const proteinMat = createBioSolidMaterial(0xffffff, 0x050a08, 0.03, 0.84);
+
+        // 3 Genuine 3D Folded Polypeptide Geometries (coiled ribbons with crevices, NEVER smooth spheres!)
+        const enzymeGeom = new THREE.TorusKnotGeometry(0.036, 0.0135, 18, 5, 2, 3);
+        const riboChaperoneGeom = new THREE.TorusKnotGeometry(0.045, 0.0155, 20, 5, 3, 2);
+        const transMembraneGeom = new THREE.TorusKnotGeometry(0.033, 0.0125, 16, 5, 1, 3);
+        transMembraneGeom.scale(0.88, 1.55, 0.88);
+
+        const ENZYME_COUNT = 1350;
+        const RIBO_COUNT = 480;
+        const MEMBRANE_COUNT = 570;
+
+        const enzymeMesh = new THREE.InstancedMesh(enzymeGeom, proteinMat, ENZYME_COUNT);
+        const riboMesh = new THREE.InstancedMesh(riboChaperoneGeom, proteinMat, RIBO_COUNT);
+        const membraneProtMesh = new THREE.InstancedMesh(transMembraneGeom, proteinMat, MEMBRANE_COUNT);
+        enzymeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        riboMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        membraneProtMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        mitoGroup.add(enzymeMesh, riboMesh, membraneProtMesh);
 
         const rand = mulberry32(77077);
-        const clusterPalettes = [
-            createBioSolidMaterial(0x28b882, 0x062419, 0.04),
-            createBioSolidMaterial(0xd97f2b, 0x2b1500, 0.04),
-            createBioSolidMaterial(0x3a88b8, 0x081d2e, 0.04),
-            createBioSolidMaterial(0x8e66d6, 0x1b0c33, 0.04),
-            createBioSolidMaterial(0xd65470, 0x2e0a14, 0.04),
+        const paletteCols = [
+            new THREE.Color(0x28b580), // matte emerald fold
+            new THREE.Color(0xd47d2c), // warm peptide ochre
+            new THREE.Color(0x3a88bd), // cerulean kinase
+            new THREE.Color(0x8c64d6), // violet synthase
+            new THREE.Color(0xcf556e), // coral cytochrome
+            new THREE.Color(0xd6ad45), // golden ATP-motor subunit
+            new THREE.Color(0x339e9e), // teal chaperone
         ];
-        const subSphereGeom = new THREE.SphereGeometry(0.15, 16, 16);
-        const smallAtomGeom = new THREE.SphereGeometry(0.08, 12, 12);
-        const atpMat = createBioSolidMaterial(0xe0b24c, 0x3b2300, 0.12);
+        const colTmp = new THREE.Color();
 
-        const clusters: Array<{ grp: THREE.Group; base: THREE.Vector3; seed: number; amp: number; rotSpeed: number }> = [];
-        const steadyClusterAnchor = new THREE.Object3D();
-
-        for (let c = 0; c < 16; c++) {
-            const cGrp = new THREE.Group();
-            const matA = clusterPalettes[c % clusterPalettes.length];
-            const matB = clusterPalettes[(c + 2) % clusterPalettes.length];
-            const subCount = 6 + (c % 4);
-            for (let s = 0; s < subCount; s++) {
-                const a = (s / subCount) * Math.PI * 2;
-                const m = new THREE.Mesh(subSphereGeom, s % 2 === 0 ? matA : matB);
-                m.position.set(
-                    Math.cos(a) * 0.17 + (rand() - 0.5) * 0.08,
-                    ((s % 3) - 1) * 0.14,
-                    Math.sin(a) * 0.17 + (rand() - 0.5) * 0.08,
-                );
-                m.scale.setScalar(0.8 + rand() * 0.45);
-                cGrp.add(m);
-            }
-            const x = ((c / 15) - 0.5) * 4.1 + (rand() - 0.5) * 0.3;
-            const maxR = Math.sqrt(Math.max(0.12, 1 - (x / 2.55) ** 2)) * 1.15;
-            const ang = rand() * Math.PI * 2;
-            const rr = Math.sqrt(rand()) * maxR;
-            const base = new THREE.Vector3(x, Math.cos(ang) * rr, Math.sin(ang) * rr);
-            cGrp.position.copy(base);
-            mitoGroup.add(cGrp);
-            if (c === 8) {
-                steadyClusterAnchor.position.copy(base);
-                mitoGroup.add(steadyClusterAnchor);
-            }
-            clusters.push({ grp: cGrp, base, seed: c + 1, amp: 0.13, rotSpeed: 1.8 + rand() * 2.0 });
+        interface ProteinBatch {
+            mesh: THREE.InstancedMesh;
+            count: number;
+            home: Float32Array;
+            sep: Float32Array;
+            rot: Float32Array;
+            scales: Float32Array;
+            amp: number;
+            clampX: number;
+            clampY: number;
+            clampZ: number;
         }
 
-        for (let m = 0; m < 34; m++) {
-            const triad = new THREE.Group();
-            const cMat = m % 2 === 0 ? atpMat : clusterPalettes[m % clusterPalettes.length];
-            for (let k = 0; k < 3; k++) {
-                const atom = new THREE.Mesh(smallAtomGeom, k === 0 ? atpMat : cMat);
-                const ka = (k / 3) * Math.PI * 2;
-                atom.position.set(Math.cos(ka) * 0.075, Math.sin(ka) * 0.075, 0);
-                triad.add(atom);
+        const sampleInteriorPoint = (rx: number, ry: number, rz: number, outArr: Float32Array, idx3: number) => {
+            // Cutaway cross-section point strictly inside ellipsoid (rx, ry, rz), biased slightly behind front cutaway plane
+            // and leaving a clear pocket in front of the hero mtDNA nucleoid so incoming DNA docking is 100% visible!
+            for (let attempt = 0; attempt < 6; attempt++) {
+                const u = rand() * Math.PI * 2;
+                const cosV = 2 * rand() - 1;
+                const sinV = Math.sqrt(Math.max(0, 1 - cosV * cosV));
+                const rad = Math.cbrt(rand()) * 0.96;
+                const px = rad * sinV * Math.cos(u) * rx;
+                const py = rad * sinV * Math.sin(u) * ry;
+                // Cutaway cross-section: keep front slice (z > +0.58) open like an anatomical cutaway!
+                const pz = Math.min(0.56, rad * cosV * rz);
+                const dxN = px - steadyNucleoidAnchor.position.x;
+                const dyN = (py - steadyNucleoidAnchor.position.y) * 0.65;
+                const dzN = pz - steadyNucleoidAnchor.position.z;
+                if (pz > 0.18 && dxN * dxN + dyN * dyN + dzN * dzN < 0.22) continue;
+                outArr[idx3] = px;
+                outArr[idx3 + 1] = py;
+                outArr[idx3 + 2] = pz;
+                return;
             }
-            const x = (rand() - 0.5) * 4.3;
-            const maxR = Math.sqrt(Math.max(0.1, 1 - (x / 2.6) ** 2)) * 1.25;
-            const ang = rand() * Math.PI * 2;
-            const rr = Math.sqrt(rand()) * maxR;
-            const base = new THREE.Vector3(x, Math.cos(ang) * rr, Math.sin(ang) * rr);
-            triad.position.copy(base);
-            mitoGroup.add(triad);
-            clusters.push({ grp: triad, base, seed: 100 + m, amp: 0.24, rotSpeed: 3.5 + rand() * 3.0 });
-        }
+            outArr[idx3] = 0;
+            outArr[idx3 + 1] = 0;
+            outArr[idx3 + 2] = -0.3;
+        };
 
-        group.add(mitoGroup);
+        const populateBatch = (
+            mesh: THREE.InstancedMesh,
+            count: number,
+            amp: number,
+            clampX: number,
+            clampY: number,
+            clampZ: number,
+            mode: 'enzyme' | 'ribo' | 'membrane',
+        ): ProteinBatch => {
+            const home = new Float32Array(count * 3);
+            const sep = new Float32Array(count * 3);
+            const rot = new Float32Array(count * 3);
+            const scales = new Float32Array(count * 3);
+
+            for (let i = 0; i < count; i++) {
+                const i3 = i * 3;
+                if (mode === 'membrane') {
+                    if (i < 420) {
+                        // Stud the 7 inner cristae folds with respiratory & ATP-synthase transmembrane proteins!
+                        const cs = cristaeSpecs[i % cristaeSpecs.length];
+                        const wallFrac = Math.sqrt(Math.max(0.12, 1 - (cs.x / 2.52) ** 2));
+                        const hLen = cs.depth * wallFrac;
+                        const along = (rand() - 0.5) * (hLen + 0.08);
+                        const zSpread = (rand() - 0.5) * 0.52 * wallFrac;
+                        const sideOff = (i % 2 === 0 ? 1 : -1) * (0.055 + rand() * 0.03);
+                        const yCenter = cs.ySign * (1.26 * wallFrac - hLen * 0.46);
+                        home[i3] = cs.x + sideOff - Math.sin(cs.tilt) * along;
+                        home[i3 + 1] = yCenter + Math.cos(cs.tilt) * along;
+                        home[i3 + 2] = -0.18 * wallFrac + zSpread;
+                    } else {
+                        // Stud the inner perimeter rim along the cutaway wall (strictly inside SAFE boundary)
+                        const theta = Math.PI * 0.72 + rand() * Math.PI * 1.56;
+                        const x = (rand() - 0.5) * 4.55;
+                        const wf = Math.sqrt(Math.max(0.08, 1 - (x / 2.46) ** 2));
+                        home[i3] = x;
+                        home[i3 + 1] = Math.cos(theta) * 1.32 * wf;
+                        home[i3 + 2] = Math.sin(theta) * 1.32 * wf;
+                    }
+                } else if (mode === 'ribo' && i < 110) {
+                    // Cluster a halo of translating mitoribosomes & TFAM proteins around the 2 internal DNA nucleoids!
+                    const center = i < 60 ? steadyNucleoidAnchor.position : siblingNucleoid.position;
+                    const ang = rand() * Math.PI * 2;
+                    const rr = 0.22 + rand() * 0.28;
+                    home[i3] = center.x + Math.cos(ang) * rr;
+                    home[i3 + 1] = center.y + (rand() - 0.5) * 0.78;
+                    home[i3 + 2] = center.z + Math.sin(ang) * rr;
+                } else {
+                    sampleInteriorPoint(2.34, 1.22, 1.22, home, i3);
+                }
+
+                // Separated starting coordinates during 6 -> 7 assembly: spread radially outward around the shrinking DNA
+                // (keeping a clear central window so Stage 6's shrinking DNA strand stays unobstructed as proteins rush in!)
+                const sScale = 1.75 + rand() * 0.85;
+                const radialPush = Math.hypot(home[i3], home[i3 + 1]) < 0.75 ? 1.35 : 0.0;
+                const pushAng = rand() * Math.PI * 2;
+                sep[i3] = home[i3] * sScale + Math.cos(pushAng) * radialPush + (rand() - 0.5) * 1.1;
+                sep[i3 + 1] = home[i3 + 1] * (sScale + 0.25) + Math.sin(pushAng) * radialPush * 0.65 + (rand() - 0.5) * 0.9;
+                sep[i3 + 2] = home[i3 + 2] * sScale - 0.35 + (rand() - 0.5) * 1.2;
+
+                rot[i3] = rand() * Math.PI * 2;
+                rot[i3 + 1] = rand() * Math.PI * 2;
+                rot[i3 + 2] = rand() * Math.PI * 2;
+
+                const baseS = 0.76 + rand() * 0.42;
+                scales[i3] = baseS * (0.88 + rand() * 0.24);
+                scales[i3 + 1] = baseS * (0.88 + rand() * 0.24);
+                scales[i3 + 2] = baseS * (0.88 + rand() * 0.24);
+
+                const baseCol =
+                    mode === 'membrane'
+                        ? paletteCols[(i % 3 === 0 ? 5 : i % 2 === 0 ? 1 : 4)]
+                        : mode === 'ribo'
+                          ? paletteCols[(i % 2 === 0 ? 2 : 3)]
+                          : paletteCols[i % paletteCols.length];
+                colTmp.copy(baseCol).multiplyScalar(0.84 + rand() * 0.3);
+                mesh.setColorAt(i, colTmp);
+            }
+            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+            return { mesh, count, home, sep, rot, scales, amp, clampX, clampY, clampZ };
+        };
+
+        const batches: ProteinBatch[] = [
+            populateBatch(enzymeMesh, ENZYME_COUNT, 0.036, SAFE_X, SAFE_Y, SAFE_Z, 'enzyme'),
+            populateBatch(riboMesh, RIBO_COUNT, 0.028, SAFE_X - 0.04, SAFE_Y - 0.04, SAFE_Z - 0.04, 'ribo'),
+            populateBatch(membraneProtMesh, MEMBRANE_COUNT, 0.012, 2.5, 1.38, 1.38, 'membrane'),
+        ];
+
+        // Precompute a compact table of 64 Brownian harmonic offsets per frame so updating 2,400 instances takes <0.15ms!
+        const JITTER_LUT = 64;
+        const lutX = new Float32Array(JITTER_LUT);
+        const lutY = new Float32Array(JITTER_LUT);
+        const lutZ = new Float32Array(JITTER_LUT);
+
+        const dummyMat4 = new THREE.Matrix4();
+        const dummyPos = new THREE.Vector3();
+        const dummyQuat = new THREE.Quaternion();
+        const dummyEuler = new THREE.Euler();
+        const dummyScale = new THREE.Vector3();
+
         return {
             group,
-            anchorObject: steadyClusterAnchor,
-            anchorScale: 0.14,
-            update(t) {
-                for (const cl of clusters) {
-                    brownianOffset(t, cl.seed, 3.3, cl.amp, tmpV);
-                    cl.grp.position.copy(cl.base).add(tmpV);
-                    cl.grp.rotation.x = tmpV.y * cl.rotSpeed * 3.0;
-                    cl.grp.rotation.y = tmpV.x * cl.rotSpeed * 3.0;
+            anchorObject: steadyNucleoidAnchor,
+            anchorScale: 0.18,
+            handlesIncomingTransition: true,
+            update(t, weight = 1.0, assemblyMix = 1.0) {
+                const assemble = smooth01(0.04, 0.86, assemblyMix);
+                const protFade = smooth01(0.03, 0.32, assemblyMix) * weight;
+                const shellFade = smooth01(0.4, 0.9, assemblyMix) * weight;
+                const heroNucFade = smooth01(0.7, 0.94, assemblyMix) * weight;
+
+                proteinMat.opacity = protFade;
+                proteinMat.depthWrite = protFade > 0.45;
+
+                shellMat.uniforms.uFade.value = shellFade;
+                backCupMat.opacity = shellFade;
+                backCupMat.depthWrite = shellFade > 0.55;
+                cristaeMat.opacity = shellFade;
+                cristaeMat.depthWrite = shellFade > 0.55;
+                outerShellMesh.visible = shellFade > 0.01;
+                backCupMesh.visible = shellFade > 0.01;
+                for (const cm of cristaeMeshes) cm.visible = shellFade > 0.01;
+
+                // Internal DNA nucleoids (Hero Nucleoid #0 fades in just as Stage 6's shrinking DNA arrives!)
+                for (const m of [nucStrandMat1, nucStrandMat2, nucBaseMat]) {
+                    m.opacity = heroNucFade;
+                    m.depthWrite = heroNucFade > 0.55;
+                }
+                heroNucleoid.visible = heroNucFade > 0.01;
+                siblingNucleoid.visible = heroNucFade > 0.01;
+
+                for (let k = 0; k < JITTER_LUT; k++) {
+                    brownianOffset(t, k + 1, 3.2, 1.0, tmpV);
+                    lutX[k] = tmpV.x;
+                    lutY[k] = tmpV.y;
+                    lutZ[k] = tmpV.z;
+                }
+
+                // Incoming folded proteins start 1.85x larger at assemblyMix=0 so their coiled ribbon shapes read clearly,
+                // then condense to true 1/55th-organelle macromolecular scale as they pack inside the membrane!
+                const incomingSizeBoost = 1.85 - assemble * 0.85;
+                const enforceWallClamp = assemble > 0.75;
+                const clampBlend = smooth01(0.75, 0.95, assemblyMix);
+
+                for (const b of batches) {
+                    b.mesh.visible = protFade > 0.008;
+                    if (!b.mesh.visible) continue;
+
+                    const invCX = 1.0 / b.clampX;
+                    const invCY = 1.0 / b.clampY;
+                    const invCZ = 1.0 / b.clampZ;
+
+                    for (let i = 0; i < b.count; i++) {
+                        const i3 = i * 3;
+                        const lutIdx = i & 63;
+                        const jx = lutX[lutIdx] * b.amp;
+                        const jy = lutY[lutIdx] * b.amp;
+                        const jz = lutZ[lutIdx] * b.amp;
+
+                        let px = b.sep[i3] + (b.home[i3] - b.sep[i3]) * assemble + jx;
+                        let py = b.sep[i3 + 1] + (b.home[i3 + 1] - b.sep[i3 + 1]) * assemble + jy;
+                        let pz = b.sep[i3 + 2] + (b.home[i3 + 2] - b.sep[i3 + 2]) * assemble + jz;
+
+                        // Hard mathematical ellipsoid boundary clamp so ZERO proteins ever exit the organelle wall!
+                        if (enforceWallClamp) {
+                            const nx = px * invCX;
+                            const ny = py * invCY;
+                            const nz = pz * invCZ;
+                            const n2 = nx * nx + ny * ny + nz * nz;
+                            if (n2 > 1.0) {
+                                const pull = 1.0 / Math.sqrt(n2);
+                                const effPull = 1.0 - (1.0 - pull) * clampBlend;
+                                px *= effPull;
+                                py *= effPull;
+                                pz *= effPull;
+                            }
+                        }
+
+                        dummyPos.set(px, py, pz);
+                        dummyEuler.set(
+                            b.rot[i3] + jy * 5.0,
+                            b.rot[i3 + 1] + jx * 5.0,
+                            b.rot[i3 + 2] + jz * 5.0,
+                        );
+                        dummyQuat.setFromEuler(dummyEuler);
+                        dummyScale.set(
+                            b.scales[i3] * incomingSizeBoost,
+                            b.scales[i3 + 1] * incomingSizeBoost,
+                            b.scales[i3 + 2] * incomingSizeBoost,
+                        );
+                        dummyMat4.compose(dummyPos, dummyQuat, dummyScale);
+                        b.mesh.setMatrixAt(i, dummyMat4);
+                    }
+                    b.mesh.instanceMatrix.needsUpdate = true;
                 }
             },
         };

@@ -383,9 +383,28 @@ export class ObservatoryEngine {
                 setDioramaOpacity(dioB.group, 1.0);
                 dioB.update(elapsed, 1.0, mix);
 
-                // Smooth in-place handoff from Stage A where needed (note: 3 -> 4 shares identical 12-hadron
-                // coordinates at mix = 0 so Stage 4 takes over immediately at 0.002 with zero duplicate shells)
-                if (!(rA.id === 3 && rB.id === 4)) {
+                // Smooth handoff from Stage A:
+                // - 3 -> 4 shares identical 12-hadron coordinates at mix = 0 so Stage 4 takes over at 0.002.
+                // - 6 -> 7 shrinks Stage 6's DNA double helix & protein ribbon directly into the Organelle's
+                //   internal mtDNA nucleoid seat while 2,400 folded proteins assemble around it!
+                if (rA.id === 6 && rB.id === 7) {
+                    const fadeA = 1.0 - smoothstep(0.7, 0.94, mix);
+                    if (fadeA > 0.006) {
+                        nextVisible.add(rA.id);
+                        this.solidModelsGroup.updateMatrixWorld(true);
+                        this.slotWorldVec.set(0, 0, 0);
+                        if (dioB.anchorObject && dioB.anchorObject !== dioB.group) {
+                            dioB.anchorObject.getWorldPosition(this.slotWorldVec);
+                            this.solidModelsGroup.worldToLocal(this.slotWorldVec);
+                        }
+                        const glide = smoothstep(0.0, 0.86, mix);
+                        const slotScale = dioB.anchorScale ?? 0.18;
+                        dioA.group.position.copy(this.slotWorldVec).multiplyScalar(glide);
+                        dioA.group.scale.setScalar(Math.pow(slotScale, glide));
+                        setDioramaOpacity(dioA.group, fadeA);
+                        dioA.update(elapsed, fadeA, 1.0);
+                    }
+                } else if (!(rA.id === 3 && rB.id === 4)) {
                     const fadeWindow = rA.id === 1 ? 0.36 : rA.id === 2 ? 0.32 : 0.28;
                     const fadeA = 1.0 - smoothstep(0.0, fadeWindow, mix);
                     if (fadeA > 0.006) {
