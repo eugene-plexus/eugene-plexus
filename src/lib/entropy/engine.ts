@@ -60,6 +60,9 @@ export class ObservatoryEngine {
     private rafId = 0;
     private lastTime = 0;
     private bgColor = new THREE.Color(0.015, 0.026, 0.048);
+    private isSoftwareRenderer = false;
+    private reducedMotion = false;
+    private dirty = true;
 
     private onFrameCallback?: (interpolatedZ: number) => void;
 
@@ -87,7 +90,21 @@ export class ObservatoryEngine {
             return;
         }
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // Detect CPU software rasterizers (e.g. headless CI SwiftShader / llvmpipe) and reduced-motion preference
+        try {
+            const gl = this.renderer.getContext();
+            const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+            const rendererName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+            this.isSoftwareRenderer = /SwiftShader|llvmpipe|Software/i.test(rendererName);
+        } catch {
+            this.isSoftwareRenderer = false;
+        }
+        this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        if (this.reducedMotion) {
+            this.autoRotate = false;
+        }
+
+        const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         this.renderer.setPixelRatio(dpr);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.08;
@@ -100,7 +117,9 @@ export class ObservatoryEngine {
         this.initStarfield();
         this.initMorphingSculpture(dpr);
         this.initShockwaveRing();
-        this.initPostProcessing();
+        if (!this.isSoftwareRenderer) {
+            this.initPostProcessing();
+        }
         this.attachInteractions();
         this.resize();
         this.bindRungPair(0, Math.min(1, this.activeList.length - 1));
@@ -176,6 +195,9 @@ export class ObservatoryEngine {
 
         const points = new THREE.Points(this.particleGeom, this.particleMat);
         points.frustumCulled = false;
+        if (this.isSoftwareRenderer) {
+            this.particleGeom.setDrawRange(0, Math.floor(PARTICLE_COUNT / 3));
+        }
         this.rootGroup.add(points);
 
         // 2. Structural binding filaments ("The Glue")
@@ -284,6 +306,7 @@ export class ObservatoryEngine {
             this.dragStartY = e.clientY;
             this.targetYaw += dx * 0.0065;
             this.targetPitch = Math.max(-1.15, Math.min(1.15, this.targetPitch + dy * 0.0065));
+            this.dirty = true;
         });
 
         const endDrag = () => {
@@ -300,6 +323,7 @@ export class ObservatoryEngine {
         this.targetZ = clamped;
         this.boundIdA = null;
         this.boundIdB = null;
+        this.dirty = true;
         this.syncMorphAttributes(clamped);
     }
 
@@ -307,6 +331,7 @@ export class ObservatoryEngine {
     public setTargetZ(z: number, immediate = false) {
         const clamped = Math.max(0, Math.min(this.activeList.length - 1, z));
         this.targetZ = clamped;
+        this.dirty = true;
         if (immediate) {
             this.currentZ = clamped;
             this.syncMorphAttributes(clamped);
@@ -319,6 +344,7 @@ export class ObservatoryEngine {
 
     public triggerCatalystPulse(hexColor: string) {
         this.shockwaveProgress = 0;
+        this.dirty = true;
         if (this.shockwaveMat) {
             (this.shockwaveMat.uniforms.uColor.value as THREE.Color).set(hexColor);
         }
@@ -327,7 +353,8 @@ export class ObservatoryEngine {
     public resetView() {
         this.targetYaw = 0.18;
         this.targetPitch = 0.14;
-        this.autoRotate = true;
+        this.autoRotate = !this.reducedMotion;
+        this.dirty = true;
     }
 
     private bindRungPair(idxA: number, idxB: number) {
@@ -395,7 +422,7 @@ export class ObservatoryEngine {
     public resize() {
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = this.isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
         this.camera.aspect = w / h;
         // Frame sculpture cleanly in the open observatory window between top HUD and bottom dock
@@ -413,6 +440,7 @@ export class ObservatoryEngine {
             this.particleMat.uniforms.uPixelRatio.value = dpr;
             this.particleMat.uniforms.uBaseScale.value = w < 640 ? 13.5 : 17.5;
         }
+        this.dirty = true;
     }
 
     public start() {
@@ -425,15 +453,24 @@ export class ObservatoryEngine {
 
             // Smooth spring-damped z interpolation
             const dz = this.targetZ - this.currentZ;
-            if (Math.abs(dz) > 0.0004) {
+            const zMoving = Math.abs(dz) > 0.0004;
+            if (zMoving) {
                 this.currentZ += dz * Math.min(1, dt * 8.5);
-            } else {
+                this.dirty = true;
+            } else if (this.currentZ !== this.targetZ) {
                 this.currentZ = this.targetZ;
+                this.dirty = true;
             }
             this.syncMorphAttributes(this.currentZ);
             this.onFrameCallback?.(this.currentZ);
 
-            if (!this.webglSupported || !this.composer) return;
+            if (!this.webglSupported || !this.renderer) return;
+
+            // Under software rasterization / reduced motion, render on-demand when state changes
+            if ((this.isSoftwareRenderer || this.reducedMotion) && !this.dirty && !this.isDragging) {
+                return;
+            }
+            this.dirty = false;
 
             const elapsed = now * 0.001;
             if (this.particleMat) this.particleMat.uniforms.uTime.value = elapsed;
@@ -443,28 +480,38 @@ export class ObservatoryEngine {
                 this.targetYaw += dt * 0.11;
             }
 
-            this.yaw += (this.targetYaw + this.pointerNormX * 0.12 - this.yaw) * Math.min(1, dt * 6.0);
-            this.pitch += (this.targetPitch + this.pointerNormY * 0.08 - this.pitch) * Math.min(1, dt * 6.0);
+            const targetY = this.targetYaw + (this.reducedMotion ? 0 : this.pointerNormX * 0.12);
+            const targetP = this.targetPitch + (this.reducedMotion ? 0 : this.pointerNormY * 0.08);
+            this.yaw += (targetY - this.yaw) * Math.min(1, dt * 6.0);
+            this.pitch += (targetP - this.pitch) * Math.min(1, dt * 6.0);
+            if (Math.abs(targetY - this.yaw) > 0.002 || Math.abs(targetP - this.pitch) > 0.002) {
+                this.dirty = true;
+            }
 
             this.rootGroup.rotation.y = this.yaw;
             this.rootGroup.rotation.x = this.pitch;
 
             // Subtle camera pullback arc during layer transitions
             const mix = this.currentZ - Math.floor(this.currentZ);
-            const baseDist = (this.camera.userData.baseDist as number) || 8.4;
+            const baseDist = (this.camera.userData.baseDist as number) || 9.2;
             this.camera.position.z = baseDist + Math.sin(mix * Math.PI) * 0.65;
 
             // Catalyst radial shockwave animation
-            if (this.shockwaveProgress < 1 && this.shockwaveMesh && this.shockwaveMat) {
+            if (!this.reducedMotion && this.shockwaveProgress < 1 && this.shockwaveMesh && this.shockwaveMat) {
                 this.shockwaveProgress = Math.min(1, this.shockwaveProgress + dt * 0.95);
                 const s = 0.8 + this.shockwaveProgress * 5.2;
                 this.shockwaveMesh.scale.set(s, s, 1);
                 this.shockwaveMat.uniforms.uOpacity.value = (1 - this.shockwaveProgress) * 0.28;
+                this.dirty = true;
             } else if (this.shockwaveMat) {
                 this.shockwaveMat.uniforms.uOpacity.value = 0;
             }
 
-            this.composer.render();
+            if (this.composer) {
+                this.composer.render();
+            } else {
+                this.renderer.render(this.scene, this.camera);
+            }
         };
         this.rafId = requestAnimationFrame(tick);
     }
