@@ -521,6 +521,19 @@ class Keeper:
 
         return self._file(row), chunks()
 
+    def set_file_end(self, owner: str, file_id: str, expires_after: int) -> dict[str, Any]:
+        """Move a live file's end to `expires_after` seconds from now (row 78)."""
+        self._seconds(expires_after)
+        with self.database.transaction() as connection:
+            row = self._owned_file(owner, file_id)
+            connection.execute(
+                "UPDATE files SET expires_at = ? WHERE id = ?",
+                (self.now() + expires_after, row["id"]),
+            )
+            return self._file(
+                connection.execute("SELECT * FROM files WHERE id = ?", (row["id"],)).fetchone()
+            )
+
     def delete_file(self, owner: str, file_id: str) -> dict[str, Any]:
         with self.database.transaction() as connection:
             row = self._owned_file(owner, file_id)
@@ -711,15 +724,19 @@ class Keeper:
         owner: str,
         upload_id: str,
         *,
-        part_ids: list[str],
+        part_ids: list[str] | None,
         md5: str | None = None,
         sha256: str | None = None,
     ) -> dict[str, Any]:
+        """Join the parts named, in that order. With `part_ids` None (row 78, the Gemini
+        resumable upload, whose client never sees a part id), every part the upload holds,
+        in the order they were added."""
         self.check_owner(owner)
-        if not part_ids:
-            raise StoreProblem(400, "No parts", "part_ids: name the parts, in order.")
-        if len(set(part_ids)) != len(part_ids):
-            raise StoreProblem(400, "Part named twice", "part_ids: name each part once.")
+        if part_ids is not None:
+            if not part_ids:
+                raise StoreProblem(400, "No parts", "part_ids: name the parts, in order.")
+            if len(set(part_ids)) != len(part_ids):
+                raise StoreProblem(400, "Part named twice", "part_ids: name each part once.")
         with self.database.lock:
             upload = self._owned_upload(owner, upload_id, pending=True)
             with self._guard:
@@ -735,9 +752,14 @@ class Keeper:
             rows = {
                 row["id"]: row
                 for row in self.database.connection.execute(
-                    "SELECT * FROM parts WHERE upload_id = ? AND owner = ?", (upload_id, owner)
+                    "SELECT * FROM parts WHERE upload_id = ? AND owner = ? ORDER BY rowid",
+                    (upload_id, owner),
                 )
             }
+        if part_ids is None:
+            part_ids = list(rows)
+            if not part_ids:
+                raise StoreProblem(400, "No parts", "The upload has no parts; add them first.")
         try:
             return self._complete(owner, upload, rows, part_ids, md5, sha256)
         finally:
