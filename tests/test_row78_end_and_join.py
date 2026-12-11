@@ -90,3 +90,29 @@ def test_the_owner_changes_a_files_end_and_nobody_else_can(
     # An ended file cannot be revived.
     clock.advance(500)
     assert _patch(alice, kept["id"], {"expiresAfterSeconds": 100}).status_code == 404
+
+
+def test_completing_again_without_parts_answers_with_the_finished_file(
+    as_owner: Callable[[str], Caller],
+) -> None:
+    """The Gemini client retries `finalize` when the answer to the first was lost."""
+    alice = as_owner("person:alice")
+    bob = as_owner("person:bob")
+    upload = _start(alice, 4)
+    _part(alice, upload, b"abcd")
+    first = alice.post(f"/v1/uploads/{upload}/complete", json={})
+    assert first.status_code == 200, first.text
+    again = alice.post(f"/v1/uploads/{upload}/complete", json={})
+    assert again.status_code == 200, again.text
+    assert again.json()["file"]["id"] == first.json()["file"]["id"]
+    assert alice.get("/v1/files").json()["data"].__len__() == 1
+    # Not another owner's, and not when the parts are named: OpenAI's completes once.
+    assert bob.post(f"/v1/uploads/{upload}/complete", json={}).status_code == 404
+    part = alice.post(
+        f"/v1/uploads/{upload}/parts",
+        content=b"x",
+        headers={**alice.headers, "Content-Type": "application/octet-stream"},
+    )
+    assert part.status_code == 400 and part.json()["detail"]["title"] == "Upload not pending"
+    named = alice.post(f"/v1/uploads/{upload}/complete", json={"partIds": ["part_" + "0" * 24]})
+    assert named.status_code == 400
