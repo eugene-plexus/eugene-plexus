@@ -50,6 +50,7 @@ from ._generated.models import (
     FitOffload,
     FitVerdict,
     HostHardware,
+    ImageLoraApplyMode,
     KvCacheType,
     MemoryBudget,
     Source,
@@ -704,7 +705,8 @@ def compute(
 #: 1 GiB plus 4 KiB a pixel covers every one (2048, 3328 and 5120 MiB at
 #: 512, 768 and 1024 px); SDXL at 768 px (330 MiB to spare) and 1024 px
 #: (224 MiB) bind. SD 1.5 at 1024 px (3813 MiB peak) decodes in tiles and
-#: is over-counted; tiling is not modelled. Nor are LoRAs (library#28).
+#: is over-counted; tiling is not modelled. A LoRA stack is a separate term
+#: (`image_lora_term`, library#28).
 #: Other families (Flux, SD 3) are unmeasured. A low figure is slower, not
 #: a failure: the agent starts the engine with `--max-vram` from it, and the
 #: engine keeps what does not fit in system memory.
@@ -714,6 +716,51 @@ IMAGE_OVERHEAD_BYTES = GIB
 IMAGE_DEFAULT_SIDE = 1024
 
 
+def image_lora_term(
+    *,
+    weights_bytes: int,
+    lora_bytes: int,
+    lora_apply: ImageLoraApplyMode | None,
+    weights_gguf: bool = False,
+) -> tuple[int, str | None]:
+    """What a profile's LoRA stack adds to an image model's card memory, and
+    the words for it (library#28).
+
+    Measured on an RTX 5090, stable-diffusion.cpp master-1206-baf0da0:
+
+    - `at_runtime`: about the LoRA files' size, flat across weight changes.
+      This is what Eugene starts the engine with when the profile sets none,
+      so an unset mode counts as it.
+    - `immediately`: the engine merges the stack into a copy of every base
+      weight the LoRA touches and keeps it until it stops. One copy is at most
+      the model's weights (+1636 MiB on SD 1.5, +4886 MiB on SDXL-turbo with a
+      whole-network LoRA), plus the files. Each other stack or weight makes
+      another copy, which the card limit caps by evicting (slower, not a
+      failure), so one copy is what is counted.
+    - `auto`: the engine merges unquantized weights and applies a quantized
+      model's LoRA at runtime. A GGUF model is counted as at runtime, any
+      other as merged.
+    """
+    if lora_bytes <= 0:
+        return 0, None
+    mode = lora_apply or ImageLoraApplyMode.at_runtime
+    if mode is ImageLoraApplyMode.auto:
+        mode = ImageLoraApplyMode.at_runtime if weights_gguf else ImageLoraApplyMode.immediately
+    files = format_bytes(lora_bytes)
+    if mode is ImageLoraApplyMode.at_runtime:
+        return lora_bytes, (
+            f"the LoRA files, {files}, applied to each picture at runtime: this costs "
+            "about their size and does not grow, and each picture takes a little longer"
+        )
+    total = lora_bytes + weights_bytes
+    return total, (
+        f"the LoRA files, {files}, merged into the weights: up to {format_bytes(weights_bytes)} "
+        "for the merged copy, counted once; each other stack or weight a request uses makes "
+        "another copy, which the memory limit caps by moving copies out, so it is slower, "
+        "not a failure"
+    )
+
+
 def compute_image(
     *,
     weights_bytes: int,
@@ -721,26 +768,40 @@ def compute_image(
     width: int | None = None,
     height: int | None = None,
     batch: int | None = None,
+    lora_bytes: int = 0,
+    lora_apply: ImageLoraApplyMode | None = None,
+    weights_gguf: bool = False,
 ) -> Fit:
     """The `image` fit (row 67a): the diffusion weights and every companion
     the model loads (`weights_bytes`), a compute term by width x height x
-    batch, and an overhead allowance, against the cards' memory. No
-    context: an image model has none."""
+    batch, an overhead allowance, and a profile's LoRA stack
+    (`image_lora_term`), against the cards' memory. No context: an image
+    model has none."""
     width = width or IMAGE_DEFAULT_SIDE
     height = height or IMAGE_DEFAULT_SIDE
     batch = batch or 1
     compute_bytes = width * height * batch * IMAGE_COMPUTE_BYTES_PER_PIXEL
     overhead = overhead_for(budget, IMAGE_OVERHEAD_BYTES)
-    required = weights_bytes + compute_bytes + overhead
+    lora_total, lora_note = image_lora_term(
+        weights_bytes=weights_bytes,
+        lora_bytes=lora_bytes,
+        lora_apply=lora_apply,
+        weights_gguf=weights_gguf,
+    )
+    required = weights_bytes + compute_bytes + overhead + lora_total
     verdict = _verdict(required, budget)
     notes = [
         f"the model's files, its VAE and text encoders included: {format_bytes(weights_bytes)}",
         f"{format_bytes(compute_bytes)} to make {batch} image(s) of {width}x{height} "
         "(measured for SD 1.5 and SDXL; an estimate for other models)",
         f"a {format_bytes(overhead)} allowance for the engine's buffers",
-        "stable-diffusion.cpp is started with a memory budget and moves what does not fit "
-        "to system memory, so a low estimate is slower, not a failure",
     ]
+    if lora_note is not None:
+        notes.append(lora_note)
+    notes.append(
+        "stable-diffusion.cpp is started with a memory budget and moves what does not fit "
+        "to system memory, so a low estimate is slower, not a failure"
+    )
     if budget.source == Source.override:
         notes.append("scored against a caller-supplied budget, not this host's detected memory")
     return Fit(
@@ -748,7 +809,7 @@ def compute_image(
         model=FitModelKind.image,
         requiredBytes=required,
         weightsBytes=weights_bytes,
-        overheadBytes=compute_bytes + overhead,
+        overheadBytes=compute_bytes + overhead + lora_total,
         basis=Basis.estimate,
         budget=budget,
         notes=notes,
