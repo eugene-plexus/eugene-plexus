@@ -3424,6 +3424,30 @@ class MemoryBudget(BaseModel):
     )
 
 
+class ImageLoraApplyMode(StrEnum):
+    """
+    How stable-diffusion.cpp applies a LoRA (`--lora-apply-mode`), and so
+    what a LoRA stack costs in card memory (library#28, measured on an
+    RTX 5090, build master-1206-baf0da0).
+
+    - `at_runtime`: the LoRA is applied to each picture. It costs about
+      the LoRA files' size and does not grow. A picture with a LoRA takes
+      0.2 to 0.5 s longer at 512 px.
+    - `immediately`: the LoRA is merged into a copy of every weight it
+      touches, and the copy stays until the engine stops. One copy costs
+      up to the model's own weights, and each other stack or weight makes
+      another copy. The engine's memory limit caps this by evicting
+      copies, which is slower, not a failure.
+    - `auto`: the engine's own choice. It merges unquantized weights and
+      applies a quantized (GGUF) model's LoRA at runtime.
+
+    """
+
+    auto = 'auto'
+    immediately = 'immediately'
+    at_runtime = 'at_runtime'
+
+
 class KvCacheType(StrEnum):
     """
     Element type assumed for the KV cache, which halves or quarters

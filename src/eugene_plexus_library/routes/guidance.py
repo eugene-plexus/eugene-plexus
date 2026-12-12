@@ -9,6 +9,7 @@ from .. import hardware, model_fit, quants
 from .._generated.models import (
     FitModelKind,
     HostHardware,
+    ImageLoraApplyMode,
     KvCacheType,
     ModelFit,
     ModelFormat,
@@ -152,6 +153,18 @@ async def get_model_fit(
     width: int | None = Query(default=None, ge=1, description="Image width (`fitModel=image`)."),
     height: int | None = Query(default=None, ge=1, description="Image height (`fitModel=image`)."),
     batch: int | None = Query(default=None, ge=1, description="Images at once (`fitModel=image`)."),
+    loraBytes: int | None = Query(
+        default=None,
+        ge=0,
+        description="The LoRA stack's summed file size (`fitModel=image`).",
+    ),
+    loraApplyMode: ImageLoraApplyMode | None = Query(
+        default=None,
+        description=(
+            "How the engine applies the stack (`fitModel=image`). Absent: `at_runtime`, "
+            "what Eugene starts the engine with when a profile sets none."
+        ),
+    ),
 ) -> ModelFit:
     """Will a model already on this disk run here, and at what context?
 
@@ -234,6 +247,9 @@ async def get_model_fit(
                 width=width,
                 height=height,
                 batch=batch,
+                lora_bytes=loraBytes or 0,
+                lora_apply=loraApplyMode,
+                weights_gguf=model.format is ModelFormat.gguf,
             ),
         )
     context = contextLength or config.guidance_context_length()
