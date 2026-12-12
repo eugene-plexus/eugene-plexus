@@ -76,11 +76,11 @@ set -eu
 
 # --- pins -------------------------------------------------------------
 # Generated from release/manifest.json by scripts/release-inputs.py.
-PIN_AGENT=c6c76200cde57cbb54e613ca676b9f121cedb9c0
+PIN_AGENT=e9bf8deeb04316f111336e64e7532558bdd83ebe
 PIN_CONTROL=147fdea3d35543ffcd1f4867be959b3840712252
 PIN_GATEWAY=e922ea1e555c5ad667a8ae169cc9124baa3625ad
 PIN_DRIVER=78113edbe8be2076d5462e1d9e194689d72d2304
-PIN_LIBRARY=dc9b78b96a94f53df74fb5e4655eca6c3526fc02
+PIN_LIBRARY=8ad513cdbbcd76f041bf0e69546ba400189613e9
 PIN_STORE=23f8106c4a70185d34c884162da4d5c7fccefe83
 PIN_TOOL_DRIVER=c10d4786907a0a79a60abe7880744c817fa21b58
 PIN_UI=03ecc74c187680d1bc9c7d9bfc595437105a3674   # branch `dist`, not `main`
