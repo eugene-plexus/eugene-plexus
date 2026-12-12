@@ -5,32 +5,18 @@ that site do I want". Discovery, fit scoring and the quant table all
 answer *once you have a candidate*; nothing answered the question before
 that, and a person with no candidate cannot use a search box.
 
-## Why the list is data and never code
+## Where the list comes from
 
-No model name appears in this component's source. The list ships as
-`starter_models.yaml` inside the wheel, `starterModelsFile` points at
-another one, and an empty list is a valid answer meaning "we have no
-recommendation" -- which is what a client must render as *find a model*
-rather than as a bug. That is the shape decision #4 was taken on: a
-default recommendation in a field that moves monthly is only acceptable
-if replacing it is a data edit and if something keeps checking it.
-`starter_review.py` is the something.
+From the hub, ranked when the Library is asked (row 80, Troy's rule of
+2026-12-08: no model kind or provider uses a curated list).
+`starter_ranking` ranks the hub's listing and reads each pick's header;
+`starter_live` keeps that answer on disk for a day. This module scores a
+list against one machine, wherever the list came from.
 
-## Why it makes no upstream call
-
-Every number a fit needs -- the recommended file's size, the parameter
-count, the layer and attention counts, the trained context -- was
-measured once by the review that produced the list and is carried in it.
-So this answers with the catalogue disabled, the hub down, or no
-internet at all. Downloading the model still needs the hub; *choosing*
-it does not, and the screen where a person decides should not be the
-screen that fails first.
-
-It is also why the list carries `reviewed`. The failure mode here is not
-an error, it is silence: a list nobody has looked at in a year still
-answers, confidently, with last year's models. So the date travels with
-the recommendation, `reviewedDaysAgo` is computed here so no client has
-to, and the release checklist refuses a review older than thirty days.
+An expert's own list stays: `starterModelsFile` points at a YAML file of
+the same rows (`source: configured`), and the hub is not asked. An empty
+list there is a valid answer meaning "recommend nothing" -- which is what
+a client must render as *find a model* rather than as a bug.
 
 ## The recommendation
 
@@ -47,23 +33,25 @@ its experts in system memory. llama.cpp keeps the rest on the card, and
 the 30B-A3B decodes at 46 tok/s on an 8 GB card where a dense 27B spilled
 by whole layers decodes at 4.9. It wins only over a dense entry of a
 smaller size class, so a card that holds the dense 30B still gets it.
+
+With no graphics card (S80-C4) the rule is a size rule, said as one: the
+largest dense entry with a file of `starterCpuMaxFileGiB` or less that
+fits in memory, or a MoE with 3B or fewer active parameters.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
-from pydantic import ValidationError
 
 from . import fit as fit_mod
 from ._generated.models import (
     AlreadyOwned,
-    CpuProof,
     EligibilityCandidate,
     FitOffload,
     FitVerdict,
@@ -82,12 +70,40 @@ from .store import StateStore
 
 log = logging.getLogger(__name__)
 
-PACKAGED_FILE = Path(__file__).parent / "starter_models.yaml"
+GIB = 1024**3
 
-STALE_AFTER_DAYS = 30
-"""What the release checklist calls stale. Repeated here rather than
-imported from the review, because this module is the one a person's
-browser reaches and the number has to be visible from the answer."""
+CPU_MAX_FILE_GIB = 5
+"""S80-C4's default for `starterCpuMaxFileGiB`: the largest file a machine
+with no graphics card is offered first. A size rule, not a speed."""
+
+CPU_MOE_MAX_ACTIVE = 3_000_000_000
+"""A MoE entry whose active parameters are at most this may be the pick on
+a machine with no graphics card: the processor computes only those."""
+
+OPEN_LICENCES = frozenset(
+    {
+        "apache-2.0",
+        "mit",
+        "bsd-2-clause",
+        "bsd-3-clause",
+        "cc-by-4.0",
+        "cc-by-sa-4.0",
+        "gemma",
+        "llama3.1",
+        "llama3.2",
+        "llama3.3",
+        "llama4",
+        "qwen",
+    }
+)
+"""The common open licences, for wording only (S80-C3): an entry outside
+this set is marked "read the licence before commercial use" on the card.
+Never a filter."""
+
+
+def is_open_licence(licence: str | None) -> bool:
+    return bool(licence) and str(licence).lower() in OPEN_LICENCES
+
 
 SIZE_CLASSES: list[tuple[str, int, int]] = [
     # (name, min parameters inclusive, max exclusive). Total parameters,
@@ -163,64 +179,58 @@ class StarterEntry:
     license: str | None = None
     downloads_30d: int | None = None
     expert_bytes: int | None = None
-    cpu_proof: CpuProof | None = None
+    active_parameters: int | None = None
     shape: fit_mod.ModelShape = field(default_factory=fit_mod.ModelShape)
 
 
 @dataclass(frozen=True)
 class StarterList:
-    reviewed: date
-    engine: str | None
     entries: list[StarterEntry]
     source: StarterSetSource
     notes: list[str]
+    ranked_at: datetime | None = None
+    hub: str | None = None
+    hub_reachable: bool | None = None
 
 
-def load(path: str | None = None) -> StarterList:
-    """Read the list, from `starterModelsFile` or from the wheel.
+def load(path: str) -> StarterList:
+    """Read an operator's own list, the file `starterModelsFile` names.
 
     Never raises. A file an operator pointed at and then broke must
     degrade to "no recommendation, and here is why" -- `degraded-mode-
     required` applied to a data file: the Discover screen still has a
     search box, and a traceback on the way to it would take that away
-    too.
+    too. Keys this version does not read (a `reviewed:` date or an
+    `engine:` line from an older list) are ignored.
     """
     notes: list[str] = []
-    source = StarterSetSource.shipped
-    target = PACKAGED_FILE
-    if path:
-        source = StarterSetSource.configured
-        target = Path(path)
+    source = StarterSetSource.configured
+    target = Path(path)
 
     try:
         raw = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
     except FileNotFoundError:
         notes.append(f"No starter list at {target}. Nothing is recommended; search is the way in.")
-        return StarterList(_epoch(), None, [], source, notes)
+        return StarterList([], source, notes)
     except Exception as exc:
         notes.append(f"The starter list at {target} could not be read ({exc}).")
-        return StarterList(_epoch(), None, [], source, notes)
+        return StarterList([], source, notes)
 
     if not isinstance(raw, dict):
         notes.append(f"The starter list at {target} is not a mapping.")
-        return StarterList(_epoch(), None, [], source, notes)
+        return StarterList([], source, notes)
 
-    reviewed = _as_date(raw.get("reviewed"))
-    if reviewed is None:
-        notes.append(
-            f"The starter list at {target} carries no `reviewed:` date, so how old it is "
-            "cannot be said. Treating it as unreviewed."
-        )
-        reviewed = _epoch()
+    return StarterList(entries(raw.get("classes") or [], notes=notes), source, notes)
 
-    engine = raw.get("engine") if isinstance(raw.get("engine"), str) else None
-    entries: list[StarterEntry] = []
-    for index, item in enumerate(raw.get("classes") or []):
+
+def entries(rows: Any, *, notes: list[str]) -> list[StarterEntry]:
+    """Rows of the list's shape, the ones that can be scored."""
+    found: list[StarterEntry] = []
+    for index, item in enumerate(rows if isinstance(rows, list) else []):
         entry = _entry(item, index=index, notes=notes)
         if entry is not None:
-            entries.append(entry)
-
-    return StarterList(reviewed, engine, entries, source, notes)
+            found.append(entry)
+    return found
 
 
 def _entry(item: Any, *, index: int, notes: list[str]) -> StarterEntry | None:
@@ -248,12 +258,6 @@ def _entry(item: Any, *, index: int, notes: list[str]) -> StarterEntry | None:
     evidence: dict[str, Any] = raw_evidence if isinstance(raw_evidence, dict) else {}
     raw_shape = item.get("shape")
     shape_raw: dict[str, Any] = raw_shape if isinstance(raw_shape, dict) else {}
-    proof = None
-    if item.get("cpuProof") is not None:
-        try:
-            proof = CpuProof.model_validate(item["cpuProof"])
-        except ValidationError as exc:
-            notes.append(f"Entry {index} has an invalid CPU proof ({exc}); speed is unknown.")
     return StarterEntry(
         size_class=str(item["class"]),
         base_model=str(item["baseModel"]),
@@ -267,11 +271,10 @@ def _entry(item: Any, *, index: int, notes: list[str]) -> StarterEntry | None:
         context_length=_as_int(item.get("contextLength")),
         license=_str_or_none(item.get("license")),
         downloads_30d=_as_int(evidence.get("downloads30d")),
-        # Measured from the file's tensor table by the review. Absent on
-        # every entry written before it was, which reads as unknown and
-        # so as dense for the pick: nothing is guessed from a name.
+        # Measured from the file's tensor table. Absent reads as unknown
+        # and so as dense for the pick: nothing is guessed from a name.
         expert_bytes=_as_int(rec.get("expertBytes")),
-        cpu_proof=proof,
+        active_parameters=_as_int(rec.get("activeParameters")),
         shape=fit_mod.ModelShape(
             block_count=_as_int(shape_raw.get("blockCount")),
             attention_layers=_as_int(shape_raw.get("attentionLayers")),
@@ -294,8 +297,7 @@ def build(
     context_length: int,
     kv_cache_type: KvCacheType,
     store: StateStore | None = None,
-    today: date | None = None,
-    cpu_floor_tokens_per_second: float = 4,
+    cpu_max_file_gib: float = CPU_MAX_FILE_GIB,
 ) -> StarterSet:
     """Score every entry against one machine, and pick one.
 
@@ -310,29 +312,17 @@ def build(
         models,
         context_length=context_length,
         budget=budget,
-        cpu_floor_tokens_per_second=cpu_floor_tokens_per_second,
+        cpu_max_file_gib=cpu_max_file_gib,
+        active={e.size_class: e.active_parameters for e in starter.entries},
     )
-
-    days = ((today or datetime.now(tz=UTC).date()) - starter.reviewed).days
-    notes = list(starter.notes)
-    if starter.entries and days > STALE_AFTER_DAYS:
-        # Said out loud rather than logged. The person reading a
-        # recommendation is the one who can judge whether a
-        # three-month-old list still describes the field.
-        notes.append(
-            f"This list was last reviewed {days} days ago, which is past the "
-            f"{STALE_AFTER_DAYS}-day window a release is allowed. It may name models that "
-            "have been superseded; Discover has whatever is current."
-        )
-
     return StarterSet(
-        reviewed=starter.reviewed,
-        reviewedDaysAgo=days,
-        engine=starter.engine,
+        rankedAt=starter.ranked_at,
+        hub=starter.hub,
+        hubReachable=starter.hub_reachable,
         source=starter.source,
         models=models,
         recommended=recommended,
-        notes=notes,
+        notes=list(starter.notes),
     )
 
 
@@ -363,9 +353,9 @@ def _score(
         architecture=entry.architecture,
         contextLength=entry.context_length,
         license=entry.license,
+        openLicense=is_open_licence(entry.license),
         why=entry.why,
         downloads30d=entry.downloads_30d,
-        cpuProof=entry.cpu_proof,
         fit=fit,
         maxContextLength=fit_mod.max_context_that_fits(
             weights_bytes=entry.size_bytes,
@@ -381,8 +371,8 @@ def _score(
             kv_cache_type=kv,
         ),
         alreadyOwned=_owned(entry, store) if store is not None else None,
-        # What the review recorded, judged like any version (LS2): the
-        # starter set is GGUF, and its label is the quant in the file's name.
+        # Judged like any version (LS2): the starter set is GGUF, and its
+        # label is the quant in the file's name.
         facts=EligibilityCandidate(
             id=f"starter:{entry.repo}:{entry.file}",
             format=ModelFormat.gguf,
@@ -415,7 +405,8 @@ def recommend(
     *,
     context_length: int,
     budget: MemoryBudget,
-    cpu_floor_tokens_per_second: float = 4,
+    cpu_max_file_gib: float = CPU_MAX_FILE_GIB,
+    active: dict[str, int | None] | None = None,
 ) -> StarterRecommendation | None:
     """The largest that fits entirely, with the numbers said out loud.
 
@@ -460,48 +451,8 @@ def recommend(
             )
         )
 
-    # CPU speed must have been measured. Without a qualifying proof,
-    # start with the smallest dense entry; MoE needs a proof too.
     if has_no_accelerator(budget) and fitting:
-        floor = cpu_floor_tokens_per_second
-        proven = [
-            m
-            for m in fitting
-            if m.cpuProof is not None and m.cpuProof.decodeTokensPerSecond >= floor
-        ]
-        if proven:
-            best = max(proven, key=lambda m: (m.sizeBytes, m.parameters or 0))
-            proof = best.cpuProof
-            assert proof is not None
-            return StarterRecommendation(
-                sizeClass=best.sizeClass,
-                reason=(
-                    f"{best.baseModel} is the largest of these that generated at least "
-                    f"{floor:g} tok/s on a test processor "
-                    f"({proof.machine}: {proof.decodeTokensPerSecond:g} tok/s). "
-                    "On a machine with no graphics card, the processor computes every token, "
-                    "so speed decides. Yours may be faster or slower. After the download, "
-                    f"Benchmark measures it here. {best.label}, "
-                    f"{fit_mod.format_bytes(best.sizeBytes)}."
-                ),
-            )
-        dense_fitting = [m for m in fitting if not is_moe(m)]
-        lack = f"No measured entry reached the {floor:g} tok/s floor among those that fit here."
-        if not dense_fitting:
-            return StarterRecommendation(
-                reason=f"{lack} No dense entry fits in memory here. Discover has smaller models."
-            )
-        best = min(dense_fitting, key=lambda m: (m.sizeBytes, m.parameters or 0))
-        return StarterRecommendation(
-            sizeClass=best.sizeClass,
-            reason=(
-                f"{best.baseModel} is the smallest of these, and on a machine with no "
-                f"graphics card that is the one to start with: {best.label}, "
-                f"{fit_mod.format_bytes(best.sizeBytes)}. {lack} "
-                "The processor computes all tokens. After the download, Benchmark measures "
-                "the speed here. Discover has larger models if you want to trade speed for quality."
-            ),
-        )
+        return _cpu_pick(fitting, cpu_max_file_gib=cpu_max_file_gib, active=active or {})
 
     def largest(rows: list[StarterModel]) -> StarterModel | None:
         return max(rows, key=lambda m: (m.sizeBytes, m.parameters or 0)) if rows else None
@@ -534,6 +485,64 @@ def recommend(
     if best.maxContextLength:
         reason += f" It fits up to {best.maxContextLength:,} tokens here."
     return StarterRecommendation(sizeClass=best.sizeClass, reason=reason)
+
+
+def _cpu_pick(
+    fitting: list[StarterModel], *, cpu_max_file_gib: float, active: dict[str, int | None]
+) -> StarterRecommendation:
+    """No graphics card (S80-C4): a size rule, said as one.
+
+    The largest dense entry whose file is at most `cpu_max_file_gib` and
+    that fits in memory. A MoE entry with 3B or fewer active parameters
+    may win over a dense entry of a smaller size class, because the
+    processor computes only the active ones. No speed is predicted.
+    """
+    limit = cpu_max_file_gib * GIB
+    limit_words = f"{cpu_max_file_gib:g} GiB"
+
+    def largest(rows: list[StarterModel]) -> StarterModel | None:
+        return max(rows, key=lambda m: (m.sizeBytes, m.parameters or 0)) if rows else None
+
+    dense = largest([m for m in fitting if not is_moe(m) and m.sizeBytes <= limit])
+    moe = largest(
+        [
+            m
+            for m in fitting
+            if is_moe(m)
+            and (active.get(m.sizeClass) or 0) > 0
+            and (active.get(m.sizeClass) or 0) <= CPU_MOE_MAX_ACTIVE
+        ]
+    )
+    rule = (
+        "On a machine with no graphics card the processor computes every token. This is a "
+        "size rule, not a measured speed: after the download, Benchmark measures the speed here."
+    )
+    if moe is not None and (
+        dense is None or size_rank(moe.parameters) > size_rank(dense.parameters)
+    ):
+        used = active.get(moe.sizeClass) or 0
+        return StarterRecommendation(
+            sizeClass=moe.sizeClass,
+            reason=(
+                f"{moe.baseModel} computes {used / 1e9:.1f}B of its parameters per token and "
+                f"fits in memory: {moe.label}, {fit_mod.format_bytes(moe.sizeBytes)}. {rule}"
+            ),
+        )
+    if dense is None:
+        return StarterRecommendation(
+            reason=(
+                f"None of these has a file of {limit_words} or less that fits in memory here. "
+                "Discover has smaller models."
+            )
+        )
+    return StarterRecommendation(
+        sizeClass=dense.sizeClass,
+        reason=(
+            f"{dense.baseModel} is the largest of these with a file of {limit_words} or less "
+            f"that fits in memory: {dense.label}, {fit_mod.format_bytes(dense.sizeBytes)}. "
+            f"{rule}"
+        ),
+    )
 
 
 def _experts_in_ram(
@@ -575,8 +584,8 @@ def _owned(entry: StarterEntry, store: StateStore) -> AlreadyOwned | None:
     Name and size, never a hash -- the library does not read 40 GB to
     answer a question about a download it is trying to avoid. Duplicated
     from `catalogue._owned` rather than shared because that one takes a
-    `_Group` built from an upstream file list, and this has a row of
-    YAML; the two-line join is cheaper than the shared abstraction.
+    `_Group` built from an upstream file list, and this has a row of the
+    list; the two-line join is cheaper than the shared abstraction.
     """
     wanted = PurePosixPath(entry.file).name.lower()
     for model in store.list_models():
@@ -587,29 +596,6 @@ def _owned(entry: StarterEntry, store: StateStore) -> AlreadyOwned | None:
         if model.sizeBytes and abs(model.sizeBytes - entry.size_bytes) > 1024 * 1024:
             continue
         return AlreadyOwned(modelId=model.id, path=model.path, matchedOn=MatchedOn.name_and_size)
-    return None
-
-
-def _epoch() -> date:
-    """The date an unreviewed list carries.
-
-    Deliberately ancient rather than today: an unreadable or undated
-    file must score as stale, so the staleness note fires instead of a
-    missing date reading as a fresh one.
-    """
-    return date(1970, 1, 1)
-
-
-def _as_date(value: Any) -> date | None:
-    if isinstance(value, date) and not isinstance(value, datetime):
-        return value
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, str):
-        try:
-            return date.fromisoformat(value.strip())
-        except ValueError:
-            return None
     return None
 
 

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -3254,9 +3253,9 @@ class AlreadyOwned(BaseModel):
 
 class StarterSetSource(StrEnum):
     """
-    `shipped` is the list inside the wheel; `configured` is a file
-    `starterModelsFile` points at. An operator who replaced the list
-    should see that they did.
+    `hub` is the hub's own ranking, computed by this Library;
+    `configured` is a file `starterModelsFile` points at. An operator
+    who replaced the list should see that they did.
 
     A named schema rather than an inline enum, and the reason is a
     codegen hazard rather than taste: `datamodel-code-generator`
@@ -3268,54 +3267,8 @@ class StarterSetSource(StrEnum):
 
     """
 
-    shipped = 'shipped'
+    hub = 'hub'
     configured = 'configured'
-
-
-class CpuProof(BaseModel):
-    """
-    A CPU measurement on the named test machine, using the recorded
-    engine build. These rates do not predict speed on the caller's
-    machine. The monthly review measures files up to 8 GiB and keeps
-    a proof only while the repo, file, size and engine tag are unchanged.
-    Larger files need a hand measurement. If those inputs change,
-    their proof returns to architecture-only with a note that a new
-    hand measurement is needed.
-
-    """
-
-    decodeTokensPerSecond: float = Field(
-        ..., description='Mean decode speed in tok/s across the benchmark runs.', ge=0.0
-    )
-    promptTokensPerSecond: float = Field(
-        ...,
-        description='Mean prompt processing speed in tok/s across the benchmark runs.',
-        ge=0.0,
-    )
-    promptTokens: int = Field(
-        ...,
-        description='Number of prompt tokens per benchmark run, normally 512.',
-        ge=1,
-    )
-    decodeTokens: int = Field(
-        ...,
-        description='Number of generated tokens per benchmark run, normally 128.',
-        ge=1,
-    )
-    threads: int = Field(
-        ..., description='Number of CPU threads used by llama-bench.', ge=1
-    )
-    machine: str = Field(
-        ...,
-        description='The machine on which the speed was measured, including its\nprocessor name and core count. The monthly review reads the\nprocessor name at run time.\n',
-        min_length=1,
-    )
-    engine: str = Field(
-        ...,
-        description='The pinned engine and build used, e.g. `llama_cpp b10948`.',
-        min_length=1,
-    )
-    measuredOn: date = Field(..., description='Date on which this speed was measured.')
 
 
 class StarterRecommendation(BaseModel):
@@ -3331,7 +3284,7 @@ class StarterRecommendation(BaseModel):
     )
     reason: str = Field(
         ...,
-        description="Prose naming the numbers, the same rule\n`CatalogueRecommendation` follows: the largest of the set\nthat runs entirely on this GPU with room for the scored\ncontext, said with the sizes that make it checkable.\n\nA mixture-of-experts entry may be recommended where it runs\nwith its experts in system memory: the card holds the rest\nand the cache, and system memory holds the experts. It wins\nonly over a dense entry of a smaller size class; between two\nentries of one class that both fit, the dense one is\nrecommended. The prose names what goes where.\n\nOn a machine with no graphics card, the largest entry that\nfits in memory and whose `cpuProof.decodeTokensPerSecond`\nis at or above `starterCpuFloorTokensPerSecond` (default 4 tok/s,\nconfigurable from 1 to 100). The speed is the test machine's,\nand the reason names that machine. No speed is predicted for this machine.\nIf no entry that fits has a proof at or above the floor,\nrecommend the smallest dense entry that fits and explain\nthe lack of qualifying measurements, using tokens and tok/s.\n",
+        description='Prose naming the numbers, the same rule\n`CatalogueRecommendation` follows: the largest of the set\nthat runs entirely on this GPU with room for the scored\ncontext, said with the sizes that make it checkable.\n\nA mixture-of-experts entry may be recommended where it runs\nwith its experts in system memory: the card holds the rest\nand the cache, and system memory holds the experts. It wins\nonly over a dense entry of a smaller size class; between two\nentries of one class that both fit, the dense one is\nrecommended. The prose names what goes where.\n\nOn a machine with no graphics card, the largest dense entry\nwhose file is at most `starterCpuMaxFileGiB` (default 5 GiB)\nand that fits in memory. A mixture-of-experts entry with 3B\nactive parameters or fewer may win over a dense entry of a\nsmaller size class when it fits in memory. This is a size\nrule, not a measured speed, and the reason says so and names\nthe file size. No speed is predicted.\n',
     )
 
 
@@ -5194,8 +5147,8 @@ class CatalogueCandidate(BaseModel):
 class StarterModel(BaseModel):
     """
     One entry: a base model, the repo a quant of it comes from, the
-    one file to fetch, and everything a fit needs -- measured once by
-    the review, carried here so no upstream call is required.
+    one file to fetch, and everything a fit needs, read from the
+    file's own header when the ranking was made.
 
     """
 
@@ -5209,7 +5162,7 @@ class StarterModel(BaseModel):
     )
     repo: str = Field(
         ...,
-        description='The repo the file comes from -- one mirror of many, chosen\nfrom a short list of publishers a human maintains. Never the\nhighest-download repo automatically; that is how a\nkeyword-stuffed finetune becomes a default.\n',
+        description='The repo the file comes from: the most downloaded repo whose\ncard names `baseModel` as its `base_model` and that has the\nquant the fit picks (S80-C1). No publisher list. A repo that\nnames a different base model, or none, never stands in, and\na repo whose name marks a de-aligned or specialised model is\nnever chosen.\n',
     )
     file: str = Field(
         ..., description='The repo-relative path of the recommended quant.'
@@ -5219,23 +5172,23 @@ class StarterModel(BaseModel):
     parameters: int | None = None
     architecture: str | None = Field(
         None,
-        description="The GGUF architecture id, e.g. `qwen35`. Recorded because\nthe review checks it against the pinned engine's own\narchitecture list -- a model no engine here can load must\nnever be recommended.\n",
+        description="The GGUF architecture id, e.g. `qwen35`. A pick's\narchitecture is in the `architectures` the caller sent, so the\nengine that asked can load it.\n",
     )
     contextLength: int | None = Field(
         None, description='What the model was trained for, not what fits.'
     )
     license: str | None = None
+    openLicense: bool | None = Field(
+        None,
+        description='True when `license` is one of the common open licences\n(Apache 2.0, MIT, BSD, CC BY, and the Gemma, Llama and Qwen\nmodel licences). False otherwise, including no licence: a\nclient marks the entry "read the licence before commercial\nuse" (S80-C3). Not a filter: such a model is still offered.\n',
+    )
     why: str = Field(
         ...,
-        description="One sentence, in the review's words: why this entry is in\nthe list. Downloads, and the window they were counted over.\n",
+        description='One sentence: why this entry is in the list. Downloads, and\nthe window they were counted over.\n',
     )
     downloads30d: int | None = Field(
         None,
-        description='The 30-day download count the ranking used, as of\n`reviewed`. A number with a date on it rather than a live\none, because this endpoint makes no upstream call.\n',
-    )
-    cpuProof: CpuProof | None = Field(
-        None,
-        description='Measured CPU speed on the named test machine. Absent or null\nwhen only the architecture was checked. A mixture-of-experts\nentry without a proof is never recommended on a machine with\nno graphics card.\n',
+        description='The 30-day download count the ranking used, summed over the\nrepos that name `baseModel`, as of `rankedAt`.\n',
     )
     fit: Fit | None = None
     maxContextLength: int | None = Field(
@@ -5250,7 +5203,7 @@ class StarterModel(BaseModel):
     alreadyOwned: AlreadyOwned | None = None
     facts: EligibilityCandidate | None = Field(
         None,
-        description="This entry's facts for `POST /v1/eligibility` (LS2), from what\nthe review recorded: a GGUF of `architecture`, at `label`.\nNo upstream call, like the rest of this answer.\n",
+        description="This entry's facts for `POST /v1/eligibility` (LS2): a GGUF\nof `architecture`, at `label`.\n",
     )
 
 
@@ -5646,22 +5599,22 @@ class CatalogueCompanionPlan(BaseModel):
 class StarterSet(BaseModel):
     """
     The starter set as this install has it, scored against one
-    machine. Every field that could go stale carries the evidence
-    for how stale it is.
+    machine: the hub's ranking (`source: hub`) or an operator's own
+    list (`source: configured`).
 
     """
 
-    reviewed: date = Field(
-        ...,
-        description='When a human last accepted a review of this list. Shown to\nthe person, not just logged: "Reviewed 15 Sep 2026" is the\none thing that lets them judge a recommendation about a\nfield that moves monthly.\n',
-    )
-    reviewedDaysAgo: int | None = Field(
+    rankedAt: AwareDatetime | None = Field(
         None,
-        description='Computed here so a client does not have to do date\narithmetic to decide whether to say "this is old".\n',
+        description='When the hub\'s ranking behind this answer was computed. Shown\nto the person ("Most downloaded on Hugging Face, as of 12 Dec\n2026"). Absent for an operator\'s own list, and for an empty\nanswer when no ranking was ever made.\n',
     )
-    engine: str | None = Field(
+    hub: str | None = Field(
         None,
-        description='The engine build every entry was verified to load, e.g.\n`llama_cpp b10948`. A starter model the installed engine\ncannot load is the one recommendation worse than none, so\nthe build that proved it is recorded rather than assumed.\n',
+        description="The label of the catalogue source the ranking came from, e.g.\n`Hugging Face`. Absent for an operator's own list.\n",
+    )
+    hubReachable: bool | None = Field(
+        None,
+        description="False when the last attempt to rank failed because the hub\ncould not be reached or refused: the models are then the last\nranking (from `rankedAt`), or none, and `notes` names the\nobserved cause. Absent for an operator's own list.\n",
     )
     source: StarterSetSource
     models: list[StarterModel] = Field(
@@ -5671,7 +5624,7 @@ class StarterSet(BaseModel):
     recommended: StarterRecommendation | None = None
     notes: list[str] | None = Field(
         None,
-        description='What the caller should know about this answer: an empty\nlist and why, a list older than the release gate allows, a\nbudget that came from an override.\n',
+        description='What the caller should know about this answer: an empty\nlist and why, a hub that cannot be reached, a list that was\nnot checked against an engine build.\n',
     )
 
 

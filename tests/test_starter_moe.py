@@ -8,17 +8,14 @@ are experts.
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import yaml
 
-from eugene_plexus_library import fit as fit_mod
 from eugene_plexus_library import starter
-from eugene_plexus_library import starter_review as review
+from eugene_plexus_library import starter_ranking as ranking
 from eugene_plexus_library._generated.models import (
     FitOffload,
     FitVerdict,
@@ -82,9 +79,7 @@ MOE = entry("30B MoE", size=MOE_SIZE, params=30_532_122_624, experts=MOE_EXPERTS
 
 def scored(tmp_path: Path, classes: list[dict], machine: MemoryBudget, context: int = 8192):
     path = tmp_path / "starter.yaml"
-    path.write_text(
-        yaml.safe_dump({"reviewed": "2026-09-30", "classes": classes}), encoding="utf-8"
-    )
+    path.write_text(yaml.safe_dump({"classes": classes}), encoding="utf-8")
     return starter.build(
         starter.load(str(path)),
         budget=machine,
@@ -148,9 +143,11 @@ def test_a_moe_entry_that_fits_entirely_beats_a_smaller_dense_class(tmp_path: Pa
     assert "runs entirely in GPU memory" in result.recommended.reason
 
 
-def test_a_machine_with_no_graphics_card_still_gets_the_smallest(tmp_path: Path) -> None:
+def test_a_machine_with_no_graphics_card_gets_the_largest_file_of_five_gib(tmp_path: Path) -> None:
+    # The 8B's 5.34 GB is 4.97 GiB; the MoE states no active count, so it
+    # cannot win on a processor (S80-C4).
     result = scored(tmp_path, [*DENSE, MOE], budget(0, ram=64 * GIB))
-    assert result.recommended.sizeClass == "4B"
+    assert result.recommended.sizeClass == "8B"
 
 
 def test_only_a_moe_entry_carries_the_experts_in_ram_context(tmp_path: Path) -> None:
@@ -165,7 +162,7 @@ def test_size_rank_compares_dense_and_moe_by_total_parameters() -> None:
     assert starter.size_rank(30_532_122_624) > starter.size_rank(7_518_069_290)
 
 
-# --- the review --------------------------------------------------------
+# --- the ranking --------------------------------------------------------
 
 
 def row(repo: str, *, base: str, total: int, architecture: str) -> dict[str, Any]:
@@ -185,7 +182,7 @@ def row(repo: str, *, base: str, total: int, architecture: str) -> dict[str, Any
 
 
 def test_a_moe_model_ranks_in_its_own_class_by_name_or_architecture() -> None:
-    candidates, _ = review.rank(
+    candidates, _ = ranking.rank(
         [
             # The architecture alone says MoE here; the next says it by name alone.
             row("unsloth/a", base="V/Experts-30B", total=30_532_122_624, architecture="qwen3moe"),
@@ -198,7 +195,7 @@ def test_a_moe_model_ranks_in_its_own_class_by_name_or_architecture() -> None:
             row("bartowski/d", base="V/Big-235B-A22B", total=235_000_000_000, architecture="x"),
         ]
     )
-    by_class = review.eligible(candidates)
+    by_class = ranking.by_class(candidates)
     assert sorted(c.name for c in by_class["30B MoE"]) == ["V/Experts-30B", "V/Suffix-35B-A3B"]
     assert [c.name for c in by_class["30B"]] == ["V/Dense-27B"]
     # A MoE outside the MoE class's range is in no class, never a dense one.
@@ -207,103 +204,7 @@ def test_a_moe_model_ranks_in_its_own_class_by_name_or_architecture() -> None:
 
 @pytest.mark.parametrize("name", ["V/Model-Alpha-7B", "V/gemma-4-e4b-it", "V/llama-3.1-8b-a"])
 def test_a_name_without_an_active_suffix_is_not_moe(name: str) -> None:
-    c = review.Candidate(key=name.lower())
+    c = ranking.Candidate(key=name.lower())
     c.names[name] = 1
     c.architectures["llama"] = 1
     assert not c.looks_moe
-
-
-def _build(monkeypatch, *, size_class: str, expert_bytes: int | None, fail: bool = False):
-    chosen = SimpleNamespace(
-        files=[SimpleNamespace(path="m-Q4_K_M.gguf")], label="Q4_K_M", size=MOE_SIZE
-    )
-
-    async def pick(_client, _candidate):
-        return "unsloth/m-GGUF", chosen
-
-    async def header(_client, *, repo, revision, path):
-        if fail:
-            raise review.HubError("upstream said no")
-        meta = SimpleNamespace(
-            is_embedding=False,
-            architecture="qwen3moe",
-            context_length=262144,
-            expert_bytes=expert_bytes,
-        )
-        return meta, 1024
-
-    monkeypatch.setattr(review, "_pick_repo_and_quant", pick)
-    monkeypatch.setattr(review.preflight_mod, "read_gguf_header", header)
-    monkeypatch.setattr(
-        review.preflight_mod, "shape_from_gguf", lambda _meta: fit_mod.ModelShape(block_count=48)
-    )
-    c = review.Candidate(key="v/m-30b-a3b")
-    c.names["V/m-30B-A3B"] = 1
-    c.parameters[30_532_122_624] = 1
-    return asyncio.run(review.build_entry(object(), c, size_class=size_class))  # type: ignore[arg-type]
-
-
-def test_a_moe_entry_carries_the_expert_bytes_its_file_has(monkeypatch) -> None:
-    built = _build(monkeypatch, size_class="30B MoE", expert_bytes=MOE_EXPERTS)
-    assert built is not None and built["recommended"]["expertBytes"] == MOE_EXPERTS
-
-
-@pytest.mark.parametrize("experts", [0, None])
-def test_a_moe_class_refuses_a_file_without_expert_tensors(monkeypatch, experts) -> None:
-    assert _build(monkeypatch, size_class="30B MoE", expert_bytes=experts) is None
-
-
-def test_a_moe_class_refuses_a_file_whose_header_cannot_be_read(monkeypatch) -> None:
-    assert _build(monkeypatch, size_class="30B MoE", expert_bytes=None, fail=True) is None
-    # A dense class keeps the entry and says the shape is missing.
-    dense = _build(monkeypatch, size_class="30B", expert_bytes=None, fail=True)
-    assert dense is not None and "shapeUnavailable" in dense
-
-
-def test_a_dense_entry_records_zero_expert_bytes_and_unknown_as_absent(monkeypatch) -> None:
-    zero = _build(monkeypatch, size_class="30B", expert_bytes=0)
-    assert zero is not None and zero["recommended"]["expertBytes"] == 0
-    unknown = _build(monkeypatch, size_class="30B", expert_bytes=None)
-    assert unknown is not None and "expertBytes" not in unknown["recommended"]
-
-
-def test_the_review_gives_the_moe_class_a_verdict_and_proposes_its_leader(
-    monkeypatch, tmp_path: Path
-) -> None:
-    rows = [
-        row("unsloth/m", base="V/m-30B-A3B", total=30_532_122_624, architecture="qwen3moe"),
-        row("bartowski/m", base="V/m-30B-A3B", total=30_532_122_624, architecture="qwen3moe"),
-    ]
-
-    async def list_models(self, *, limit, pages):
-        return rows
-
-    async def aclose(self):
-        return None
-
-    async def architectures(_tag):
-        return {"qwen3moe"}
-
-    async def build(_client, candidate, *, size_class):
-        return {"class": size_class, "baseModel": candidate.name}
-
-    monkeypatch.setattr(review.HubClient, "list_models", list_models)
-    monkeypatch.setattr(review.HubClient, "aclose", aclose)
-    monkeypatch.setattr(review, "engine_architectures", architectures)
-    monkeypatch.setattr(review, "build_entry", build)
-    _text, proposed, verdicts = asyncio.run(
-        review.review(
-            starter_file=tmp_path / "none.yaml",
-            engine_tag="b1",
-            pages=1,
-            limit=1,
-            base_url="https://hub.invalid",
-            token=None,
-            cpu_proof_enabled=False,
-        )
-    )
-    moe = next(v for v in verdicts if v.size_class == "30B MoE")
-    # Nothing is shipped in the class, so the review says REPLACE, and the
-    # release gate refuses that until a person accepts an entry.
-    assert moe.verdict == "REPLACE"
-    assert [c["class"] for c in proposed["classes"]] == ["30B MoE"]

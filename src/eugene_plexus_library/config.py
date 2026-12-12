@@ -244,30 +244,29 @@ FIELDS: list[ConfigField] = [
         description=(
             "A YAML file naming the starter models a new install is offered, one "
             "per size class.\n\n"
-            "Empty uses the list that ships with this version. Point it at your own "
-            "file to recommend something else, or at a file with an empty `classes:` "
-            "list to recommend nothing. The path is on the machine the Library runs "
-            "on."
+            "Empty asks the hub: its most downloaded chat model of each size class, "
+            "ranked once a day. Point it at your own file to recommend something "
+            "else, or at a file with an empty `classes:` list to recommend nothing. "
+            "The path is on the machine the Library runs on."
         ),
         category="guidance",
         valueType=ConfigValueType.file_path,
     ),
     ConfigField(
-        key="starterCpuFloorTokensPerSecond",
-        label="Starter CPU speed floor",
+        key="starterCpuMaxFileGiB",
+        label="Starter file size with no graphics card",
         description=(
-            "The minimum measured speed for a starter model on a machine with no graphics card.\n\n"
-            "In tok/s, from 1 to 100; the default is 4. The measurement belongs to the "
-            "named test processor. Your processor may be faster or slower. The largest "
-            "entry that fits and reaches this floor is recommended. If none does, the "
-            "smallest dense entry that fits is recommended. After the download, "
-            "Benchmark measures the speed here."
+            "The largest starter file offered first on a machine with no graphics card, "
+            "in GiB.\n\n"
+            "From 1 to 64; the default is 5. The processor computes every token there, so "
+            "a smaller file answers sooner. This is a size rule, not a measured speed. "
+            "After the download, Benchmark measures the speed here."
         ),
         category="guidance",
         valueType=ConfigValueType.number,
-        default=4,
+        default=5,
         minimum=1,
-        maximum=100,
+        maximum=64,
     ),
     ConfigField(
         key="logLevel",
@@ -302,7 +301,7 @@ DEFAULT_ROOTS_VARIABLE = "EUGENE_PLEXUS_LIBRARY_DEFAULT_MODEL_ROOTS"
 #: What an unset value does, shown where the control would otherwise be
 #: blank (settings never lie, 2026-09-30).
 UNSET_MEANS: dict[str, str] = {
-    "starterModelsFile": "Not set: uses the starter list shipped with this version.",
+    "starterModelsFile": "Not set: the hub's most downloaded chat models, ranked once a day.",
     ROOTS_KEY: "No folders: nothing is scanned, and a download has nowhere to go.",
 }
 
@@ -420,7 +419,7 @@ def _validate_value(field: ConfigField, value: Any) -> str | None:
     if vt in (ConfigValueType.number, ConfigValueType.duration):
         if isinstance(value, bool) or not isinstance(value, int | float):
             return f"expected number, got {type(value).__name__}"
-        if field.key == "starterCpuFloorTokensPerSecond" and not math.isfinite(value):
+        if field.key == "starterCpuMaxFileGiB" and not math.isfinite(value):
             return "must be a finite number"
         if field.minimum is not None and value < field.minimum:
             return f"must be >= {field.minimum}"
@@ -494,7 +493,7 @@ class ConfigStore:
                     # it was on; an empty token read as "<redacted>".
                     if _is_unset(field, value):
                         value = field.default
-                    if key == "starterCpuFloorTokensPerSecond":
+                    if key == "starterCpuMaxFileGiB":
                         error = _validate_value(field, value)
                         if error:
                             log.warning("%s: %s; using the default %s", key, error, field.default)
@@ -784,8 +783,8 @@ class ConfigStore:
         value = self.get("guidanceContextLength")
         return value if isinstance(value, int) and value > 0 else 16384
 
-    def starter_cpu_floor_tokens_per_second(self) -> float:
-        return float(self.get("starterCpuFloorTokensPerSecond"))
+    def starter_cpu_max_file_gib(self) -> float:
+        return float(self.get("starterCpuMaxFileGiB"))
 
     def _sealed(self, value: str | None) -> Any:
         """A secret as the file holds it: sealed when there is a master key."""
