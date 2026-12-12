@@ -142,11 +142,11 @@ $PrefixGiven = [bool]$Prefix
 # --- pins -------------------------------------------------------------
 # Generated from release/manifest.json by scripts/release-inputs.py.
 $PIN = @{
-    "agent"            = "c6c76200cde57cbb54e613ca676b9f121cedb9c0"
+    "agent"            = "e9bf8deeb04316f111336e64e7532558bdd83ebe"
     "control"          = "147fdea3d35543ffcd1f4867be959b3840712252"
     "gateway"          = "e922ea1e555c5ad667a8ae169cc9124baa3625ad"
     "inference-driver" = "78113edbe8be2076d5462e1d9e194689d72d2304"
-    "library"          = "dc9b78b96a94f53df74fb5e4655eca6c3526fc02"
+    "library"          = "8ad513cdbbcd76f041bf0e69546ba400189613e9"
     "store"            = "23f8106c4a70185d34c884162da4d5c7fccefe83"
     "tool-driver"      = "c10d4786907a0a79a60abe7880744c817fa21b58"
     "ui"               = "03ecc74c187680d1bc9c7d9bfc595437105a3674"  # branch `dist`, not `main`
