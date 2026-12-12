@@ -39,6 +39,7 @@ from .routes import scan as scan_routes
 from .run_operations import Journal
 from .scan_manager import ScanManager
 from .settings import Settings, load_settings
+from .starter_live import StarterLive
 from .store import StateStore
 
 log = logging.getLogger(__name__)
@@ -122,6 +123,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # takes effect without a restart.
     hub_clients = HubClients(config_store.catalogue_sources, config_store.catalogue_enabled)
     app.state.hub_clients = hub_clients
+    # The hub's starter ranking, kept a day in the data folder (row 80).
+    app.state.starter_live = StarterLive(settings.state_file.with_suffix(".starter.json"))
 
     app.state.download_manager = DownloadManager(
         clients=hub_clients,
@@ -161,6 +164,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.download_manager.shutdown()
         await app.state.keeps.shutdown()
         await manager.shutdown()
+        await app.state.starter_live.aclose()
         await hub_clients.aclose()
 
 

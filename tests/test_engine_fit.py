@@ -417,8 +417,10 @@ def test_the_starter_sets_facts_carry_each_entrys_size() -> None:
     from eugene_plexus_library import starter
     from eugene_plexus_library._generated.models import KvCacheType
 
+    from .starter_hub import recorded_list
+
     built = starter.build(
-        starter.load(),
+        recorded_list(),
         budget=card(free=24 * GIB, total=24 * GIB),
         context_length=8192,
         kv_cache_type=KvCacheType.f16,

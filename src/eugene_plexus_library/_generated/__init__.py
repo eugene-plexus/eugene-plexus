@@ -4,7 +4,7 @@ Regenerate with:
 
     python scripts/codegen.py
 
-Source: https://github.com/eugene-plexus/specs at commit ffec0ca221d045a8380c9bbc876a7db55558377c
+Source: https://github.com/eugene-plexus/specs at commit e3c32193c107a2e91725a8b6ab6d525b1a6c84eb
 """
 
-SPECS_REF = "ffec0ca221d045a8380c9bbc876a7db55558377c"
+SPECS_REF = "e3c32193c107a2e91725a8b6ab6d525b1a6c84eb"

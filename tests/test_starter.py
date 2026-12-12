@@ -1,4 +1,4 @@
-"""The starter set: the list, the scoring, and which entry a machine takes.
+"""The starter set: an operator's list, the scoring, and which entry a machine takes.
 
 Every case here is a machine the recommendation has to get right, and the
 two that matter most are the ones measurement produced rather than
@@ -9,7 +9,6 @@ accelerator (where "fits" and "usable" have opposite answers).
 
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -18,7 +17,6 @@ import yaml
 from eugene_plexus_library import fit as fit_mod
 from eugene_plexus_library import starter
 from eugene_plexus_library._generated.models import (
-    FitOffload,
     FitVerdict,
     KvCacheType,
     MemoryBudget,
@@ -75,145 +73,102 @@ def entry(size_class: str, *, size: int, params: int, **shape: object) -> dict:
     }
 
 
-# --- the shipped list --------------------------------------------------
+# --- a machine with no graphics card (S80-C4) --------------------------
 
 
-def test_the_shipped_list_loads_and_every_entry_can_be_scored() -> None:
-    """The wheel's own file. A starter list that does not parse is a
-    first-run screen with nothing on it, so this is the check that the
-    accepted review actually shipped."""
-    loaded = starter.load()
-    assert loaded.source is StarterSetSource.shipped
-    assert loaded.notes == []
-    assert loaded.entries, "the shipped list is empty"
-    for row in loaded.entries:
-        assert row.size_bytes > 0
-        assert row.file.endswith(".gguf")
-        assert row.shape.complete, f"{row.base_model} cannot be scored from its recorded shape"
-
-
-def test_every_shipped_entry_records_its_expert_share() -> None:
-    """A3c. An entry with no `expertBytes` scores a split with `offload:
-    null`, which the UI must write as *not known* -- so a dense 27B that
-    spills on an 8 GB card read "needs RAM too" where it has always read
-    "partial offload". The dense entries' 0 was read from each file's own
-    tensor table, like the MoE entry's share, so every entry says it."""
-    for row in starter.load().entries:
-        assert row.expert_bytes is not None, f"{row.base_model} records no expert share"
-
-
-def test_a_shipped_dense_entry_that_spills_says_it_moves_layers() -> None:
-    """On an 8 GB card the dense 27B spills, and says how."""
-    card = MemoryBudget(
-        vramFreeBytes=7 * GIB,
-        vramTotalBytes=8 * GIB,
-        largestGpuFreeBytes=7 * GIB,
-        ramAvailableBytes=24 * GIB,
-        ramTotalBytes=32 * GIB,
-        gpuCount=1,
-        unifiedMemory=False,
-        source=Source.override,
-    )
-    result = starter.build(
-        starter.load(), budget=card, context_length=16384, kv_cache_type=KvCacheType.f16
-    )
-    by_class = {m.sizeClass: m for m in result.models}
-    dense = by_class["30B"]
-    assert dense.fit is not None and dense.fit.verdict is FitVerdict.split
-    assert dense.fit.offload is FitOffload.layers
-    assert by_class["30B MoE"].fit.offload is FitOffload.experts
-
-
-def test_the_shipped_list_names_the_engine_it_was_verified_against() -> None:
-    """`engine:` is what makes "we proved it loads" a checkable claim
-    rather than a sentence in a design document."""
-    assert (starter.load().engine or "").startswith("llama_cpp b")
-
-
-def cpu_proof(decode: float = 13.85) -> dict:
-    return {
-        "decodeTokensPerSecond": decode,
-        "promptTokensPerSecond": 175.4,
-        "promptTokens": 512,
-        "decodeTokens": 128,
-        "threads": 16,
-        "engine": "llama_cpp b10948",
-        "machine": "AMD Ryzen 9 9950X (16 cores), Troy's workstation",
-        "measuredOn": "2026-10-21",
-    }
-
-
-def cpu_set(tmp_path: Path, classes: list[dict], **kwargs) -> object:
-    loaded = starter.load(str(write(tmp_path, {"reviewed": "2026-10-21", "classes": classes})))
+def cpu_set(tmp_path: Path, classes: list[dict], *, ram: int = 32 * GIB, **kwargs) -> object:
+    loaded = starter.load(str(write(tmp_path, {"classes": classes})))
     return starter.build(
-        loaded, budget=budget(0), context_length=8192, kv_cache_type=KvCacheType.f16, **kwargs
+        loaded,
+        budget=budget(0, ram=ram),
+        context_length=8192,
+        kv_cache_type=KvCacheType.f16,
+        **kwargs,
     )
 
 
-def test_cpu_pick_uses_measured_speed(tmp_path: Path) -> None:
+def moe_entry(size: int, *, active: int | None) -> dict:
+    moe = entry("30B MoE", size=size, params=30_000_000_000)
+    moe["recommended"]["expertBytes"] = size - GIB
+    if active is not None:
+        moe["recommended"]["activeParameters"] = active
+    return moe
+
+
+def test_cpu_pick_is_the_largest_dense_file_of_five_gib_or_less(tmp_path: Path) -> None:
+    result = cpu_set(
+        tmp_path,
+        [
+            entry("4B", size=2 * GIB, params=4_000_000_000),
+            entry("8B", size=int(4.9 * GIB), params=8_000_000_000),
+            entry("14B", size=7 * GIB, params=14_000_000_000),
+        ],
+    )
+    assert result.recommended.sizeClass == "8B"
+    reason = result.recommended.reason
+    assert "5 GiB or less" in reason and "4.90 GiB" in reason
+    assert "size rule, not a measured speed" in reason
+    assert "tok/s" not in reason and "words" not in reason
+
+
+def test_the_cpu_file_size_is_an_expert_setting(tmp_path: Path) -> None:
     classes = [
         entry("4B", size=2 * GIB, params=4_000_000_000),
-        entry("8B", size=5 * GIB, params=8_000_000_000),
         entry("14B", size=7 * GIB, params=14_000_000_000),
     ]
-    for item, speed in zip(classes, (20, 11, 6), strict=True):
-        item["cpuProof"] = cpu_proof(speed)
-    result = cpu_set(tmp_path, classes, cpu_floor_tokens_per_second=8)
-    assert result.recommended.sizeClass == "8B"
-    assert "11 tok/s" in result.recommended.reason
-    assert "at least 8 tok/s" in result.recommended.reason
-    assert cpu_proof()["machine"] in result.recommended.reason
-    assert result.models[1].cpuProof.decodeTokensPerSecond == 11
+    assert cpu_set(tmp_path, classes).recommended.sizeClass == "4B"
+    larger = cpu_set(tmp_path, classes, cpu_max_file_gib=8)
+    assert larger.recommended.sizeClass == "14B"
+    assert "8 GiB or less" in larger.recommended.reason
 
 
-def test_cpu_reason_says_tokens_not_words(three_classes: starter.StarterList) -> None:
-    result = starter.build(
-        three_classes, budget=budget(0), context_length=8192, kv_cache_type=KvCacheType.f16
-    )
-    assert "tokens" in result.recommended.reason
-    assert "words" not in result.recommended.reason
-    assert "4 tok/s" in result.recommended.reason
-
-
-def test_no_proof_keeps_smallest_and_says_so(three_classes: starter.StarterList) -> None:
-    result = starter.build(
-        three_classes, budget=budget(0), context_length=8192, kv_cache_type=KvCacheType.f16
-    )
-    assert result.recommended.sizeClass == "4B"
-    assert "No measured entry reached the 4 tok/s floor" in result.recommended.reason
-
-
-def test_moe_without_proof_never_cpu_pick(tmp_path: Path) -> None:
-    moe = entry("30B MoE", size=GIB, params=30_000_000_000)
-    moe["recommended"]["expertBytes"] = GIB // 2
+def test_a_moe_with_three_billion_active_parameters_wins_on_a_processor(tmp_path: Path) -> None:
     dense = entry("4B", size=2 * GIB, params=4_000_000_000)
-    result = cpu_set(tmp_path, [moe, dense])
-    assert result.recommended.sizeClass == "4B"
-    only_moe = cpu_set(tmp_path, [moe])
-    assert only_moe.recommended.sizeClass is None
+    small_active = moe_entry(18 * GIB, active=2_700_000_000)
+    result = cpu_set(tmp_path, [dense, small_active], ram=64 * GIB)
+    assert result.recommended.sizeClass == "30B MoE"
+    assert "2.7B of its parameters per token" in result.recommended.reason
+    assert "size rule, not a measured speed" in result.recommended.reason
 
 
-def test_proven_moe_can_win_at_the_default_floor(tmp_path: Path) -> None:
+@pytest.mark.parametrize("active", [5_000_000_000, None])
+def test_a_moe_with_more_or_unknown_active_parameters_does_not(tmp_path: Path, active) -> None:
     dense = entry("4B", size=2 * GIB, params=4_000_000_000)
-    dense["cpuProof"] = cpu_proof(20)
-    moe = entry("30B MoE", size=20 * GIB, params=35_000_000_000)
-    moe["recommended"]["expertBytes"] = 18 * GIB
-    moe["cpuProof"] = cpu_proof(4)
-    assert cpu_set(tmp_path, [dense, moe]).recommended.sizeClass == "30B MoE"
-    moe["recommended"]["sizeBytes"] = 40 * GIB
-    assert cpu_set(tmp_path, [dense, moe]).recommended.sizeClass == "4B"
+    result = cpu_set(tmp_path, [dense, moe_entry(18 * GIB, active=active)], ram=64 * GIB)
+    assert result.recommended.sizeClass == "4B"
 
 
-def test_shipped_moe_has_the_recorded_hand_proof() -> None:
-    result = starter.build(
-        starter.load(),
-        budget=budget(0, ram=64 * GIB),
+def test_a_moe_that_does_not_fit_in_memory_is_never_the_cpu_pick(tmp_path: Path) -> None:
+    dense = entry("4B", size=2 * GIB, params=4_000_000_000)
+    result = cpu_set(tmp_path, [dense, moe_entry(18 * GIB, active=2_700_000_000)], ram=16 * GIB)
+    assert result.recommended.sizeClass == "4B"
+
+
+def test_no_small_enough_file_says_so(tmp_path: Path) -> None:
+    result = cpu_set(tmp_path, [entry("14B", size=7 * GIB, params=14_000_000_000)])
+    assert result.recommended.sizeClass is None
+    assert "5 GiB or less" in result.recommended.reason
+
+
+# --- the licence mark (S80-C3) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("licence", "open_"), [("apache-2.0", True), ("MIT", True), ("other", False), (None, False)]
+)
+def test_a_licence_outside_the_open_set_is_marked_and_still_offered(
+    tmp_path: Path, licence, open_
+) -> None:
+    row = entry("4B", size=2 * GIB, params=4_000_000_000)
+    row["license"] = licence
+    built = starter.build(
+        starter.load(str(write(tmp_path, {"classes": [row]}))),
+        budget=budget(24 * GIB),
         context_length=8192,
         kv_cache_type=KvCacheType.f16,
     )
-    moe = next(m for m in result.models if m.sizeClass == "30B MoE")
-    assert moe.cpuProof.model_dump(mode="json") == cpu_proof()
-    assert result.recommended.sizeClass == "30B MoE"
+    assert built.models[0].openLicense is open_
+    assert built.recommended.sizeClass == "4B"
 
 
 # --- degrading ---------------------------------------------------------
@@ -240,55 +195,17 @@ def test_broken_yaml_degrades_rather_than_raising(tmp_path: Path) -> None:
 def test_an_entry_missing_its_file_is_skipped_and_named(tmp_path: Path) -> None:
     broken = entry("8B", size=5 * GIB, params=8_000_000_000)
     del broken["recommended"]["file"]
-    path = write(tmp_path, {"reviewed": "2026-09-16", "classes": [broken]})
+    path = write(tmp_path, {"classes": [broken]})
     loaded = starter.load(str(path))
     assert loaded.entries == []
     assert "recommended.file" in loaded.notes[0]
-
-
-def test_an_undated_list_scores_as_stale_rather_than_fresh(tmp_path: Path) -> None:
-    """A missing date must not read as today's. `_epoch` is deliberately
-    ancient so the staleness note fires."""
-    path = write(
-        tmp_path,
-        {"classes": [entry("4B", size=2 * GIB, params=4_000_000_000)]},
-    )
-    loaded = starter.load(str(path))
-    built = starter.build(
-        loaded,
-        budget=budget(24 * GIB),
-        context_length=8192,
-        kv_cache_type=KvCacheType.f16,
-        today=date(2026, 9, 16),
-    )
-    assert built.reviewedDaysAgo is not None and built.reviewedDaysAgo > 10_000
-    assert any("past the" in note for note in built.notes or [])
-
-
-def test_a_list_reviewed_today_carries_no_staleness_note(tmp_path: Path) -> None:
-    path = write(
-        tmp_path,
-        {
-            "reviewed": "2026-09-16",
-            "classes": [entry("4B", size=2 * GIB, params=4_000_000_000)],
-        },
-    )
-    built = starter.build(
-        starter.load(str(path)),
-        budget=budget(24 * GIB),
-        context_length=8192,
-        kv_cache_type=KvCacheType.f16,
-        today=date(2026, 9, 16),
-    )
-    assert built.reviewedDaysAgo == 0
-    assert not any("past the" in note for note in built.notes or [])
 
 
 def test_an_empty_list_recommends_nothing_at_all(tmp_path: Path) -> None:
     """Empty is a valid answer and must not be dressed up as one. A
     client renders *find a model*; inventing a recommendation from an
     empty list is the one thing this endpoint must never do."""
-    path = write(tmp_path, {"reviewed": "2026-09-16", "classes": []})
+    path = write(tmp_path, {"classes": []})
     built = starter.build(
         starter.load(str(path)),
         budget=budget(24 * GIB),
@@ -307,6 +224,7 @@ def three_classes(tmp_path: Path) -> starter.StarterList:
     path = write(
         tmp_path,
         {
+            # Keys an older list carried are ignored, not refused.
             "reviewed": "2026-09-16",
             "engine": "llama_cpp b10999",
             "classes": [
@@ -385,11 +303,11 @@ def test_nothing_fitting_still_answers_with_a_sentence(
     assert "Discover" in built.recommended.reason
 
 
-def test_a_machine_with_no_gpu_gets_the_smallest_not_the_largest(
+def test_a_machine_with_no_gpu_does_not_get_the_largest(
     three_classes: starter.StarterList,
 ) -> None:
     """The rule inverts, and it has to. Sixteen gigabytes of weights fits
-    in 32 GB of host memory and generates a couple of words a second,
+    in 32 GB of host memory and generates a couple of tokens a second,
     which as a first impression is indistinguishable from broken."""
     built = starter.build(
         three_classes,
@@ -398,7 +316,7 @@ def test_a_machine_with_no_gpu_gets_the_smallest_not_the_largest(
         kv_cache_type=KvCacheType.f16,
     )
     assert built.recommended is not None
-    assert built.recommended.sizeClass == "4B"
+    assert built.recommended.sizeClass == "8B"
     assert "no graphics card" in built.recommended.reason
 
 
@@ -474,7 +392,7 @@ def test_sliding_window_layers_are_not_charged_the_whole_context(tmp_path: Path)
         layerRuns=runs,
     )
     del per_layer["shape"]["headCountKv"]
-    path = write(tmp_path, {"reviewed": "2026-09-16", "classes": [per_layer]})
+    path = write(tmp_path, {"classes": [per_layer]})
     loaded = starter.load(str(path))
     assert loaded.entries[0].shape.layers is not None
     assert len(loaded.entries[0].shape.layers) == 48
@@ -498,7 +416,7 @@ def test_a_malformed_layer_run_falls_back_to_the_scalars(tmp_path: Path) -> None
     """A hand-edited file must degrade to the old arithmetic rather than
     to a zero-sized cache, which would report everything as fitting."""
     broken = entry("8B", size=5 * GIB, params=8_000_000_000, layerRuns=[[5, 8, 256]])
-    path = write(tmp_path, {"reviewed": "2026-09-16", "classes": [broken]})
+    path = write(tmp_path, {"classes": [broken]})
     loaded = starter.load(str(path))
     assert loaded.entries[0].shape.layers is None
     assert loaded.entries[0].shape.complete

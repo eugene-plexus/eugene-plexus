@@ -27,6 +27,7 @@ from eugene_plexus_library import hardware, starter
 from eugene_plexus_library._generated.models import FitVerdict, KvCacheType
 
 from .conftest import qwen_like_kv, write_gguf
+from .starter_hub import recorded_list
 
 GIB = 1024**3
 
@@ -69,7 +70,7 @@ def test_the_starter_set_does_not_tell_a_5090_it_has_no_graphics_card() -> None:
     the 5090 every launch goes to."""
     budget = fit_mod.budget_from_hardware(_nas(), vram_override=30 * GIB, ram_override=90 * GIB)
     built = starter.build(
-        starter.load(), budget=budget, context_length=16384, kv_cache_type=KvCacheType.f16
+        recorded_list(), budget=budget, context_length=16384, kv_cache_type=KvCacheType.f16
     )
     chosen = built.recommended
     assert chosen is not None

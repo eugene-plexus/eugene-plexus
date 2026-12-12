@@ -23,7 +23,7 @@ from .. import catalogue as catalogue_mod
 from .. import catalogue_sources as sources_mod
 from .. import companions as companions_mod
 from .. import fit as fit_mod
-from .. import hardware, image_catalogue, repo_ref
+from .. import hardware, image_catalogue, repo_ref, starter_live
 from .. import preflight as preflight_mod
 from .. import starter as starter_mod
 from .._generated.models import (
@@ -603,23 +603,30 @@ async def get_starter_models(
     ramBytes: int | None = Query(default=None, ge=0, description=RAM_DESCRIPTION),
     unifiedMemory: bool | None = Query(default=None, description=UNIFIED_DESCRIPTION),
     gpuCount: int | None = Query(default=None, ge=1, description=GPU_COUNT_DESCRIPTION),
+    architectures: str | None = Query(
+        default=None,
+        description=(
+            "The GGUF architectures the caller's llama.cpp build loads, comma separated. "
+            "Each class takes its most downloaded model in the list."
+        ),
+    ),
 ) -> StarterSet:
-    """The shipped starter set, scored against this machine.
+    """The hub's most-downloaded chat models, one per class, scored here.
 
-    **No upstream call**, which is the property worth protecting: every
-    number a fit needs was measured once by the review that produced the
-    list, so the screen where a person picks their first model still
-    works with the catalogue disabled or the hub down. It is also the
-    only catalogue endpoint that answers in a lab with no internet.
-
-    Not cached, because there is nothing to cache: this is a YAML read
-    and some arithmetic. The list is re-read per request so an operator
-    editing `starterModelsFile` sees the change without a restart, the
-    same rule the config trio follows everywhere else.
+    An operator's own list (`starterModelsFile`) wins and asks no hub; it
+    is re-read per request, so an edit shows without a restart. Otherwise
+    the ranking `starter_live` keeps for a day, refreshed in the
+    background, and served with its date when the hub is down (row 80).
     """
     config: ConfigStore = request.app.state.config_store
     store: StateStore = request.app.state.state_store
-    starter = starter_mod.load(config.starter_models_file())
+    configured = config.starter_models_file()
+    if configured:
+        starter = starter_mod.load(configured)
+    else:
+        starter = await request.app.state.starter_live.answer(
+            _starter_hub(request), architectures=starter_live.architectures_param(architectures)
+        )
     budget = await _budget(
         request, vram=vramBytes, ram=ramBytes, unified=unifiedMemory, gpu_count=gpuCount
     )
@@ -629,7 +636,21 @@ async def get_starter_models(
         context_length=contextLength or config.guidance_context_length(),
         kv_cache_type=kvCacheType,
         store=store,
-        cpu_floor_tokens_per_second=config.starter_cpu_floor_tokens_per_second(),
+        cpu_max_file_gib=config.starter_cpu_max_file_gib(),
+    )
+
+
+def _starter_hub(request: Request) -> starter_live.Hub:
+    """The default hub the starter ranking asks, or why there is none."""
+    hubs: HubClients = request.app.state.hub_clients
+    try:
+        source, client = hubs.resolve(None)
+    except SourceProblem as exc:
+        return starter_live.Hub(address="", label="the hub", client=None, problem=exc.detail)
+    return starter_live.Hub(
+        address=sources_mod.address_of(source),
+        label=sources_mod.label_of(source),
+        client=client,
     )
 
 
