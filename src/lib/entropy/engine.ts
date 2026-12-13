@@ -159,7 +159,7 @@ export class ObservatoryEngine {
     private getDiorama(rung: RungSpec): StageDiorama {
         let dio = this.dioramaCache.get(rung.id);
         if (!dio) {
-            dio = rung.id <= 8 ? buildEarlyDiorama(rung.id) : buildLateDiorama(rung.id);
+            dio = rung.id <= 8 ? buildEarlyDiorama(rung.id, this.isSoftwareRenderer) : buildLateDiorama(rung.id);
             if (dio.anchorObject && dio.anchorObject !== dio.group) {
                 isolateSubtreeMaterials(dio.anchorObject);
             }

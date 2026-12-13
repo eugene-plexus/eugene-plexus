@@ -40,10 +40,12 @@ const BOUND_NUCLEUS_POS: Array<[number, number, number]> = [
 ];
 
 /**
- * Infinite horizon quantum field shader (Fermion bottom field or Boson top field).
- * Extends 56x56 units with smooth exponential horizon fade (zero visible edges!) and
- * displaces localized Gaussian wave-packets + post-cancellation concentric ring ripples
- * matched 1:1 to particle excitation coordinates `uEvents[16]`.
+ * Ultra-high-fidelity infinite horizon quantum field shader (Fermion bottom field or Boson top field).
+ * - Uses 680x680 tessellation on GPUs (924,800 triangles per field = 9.55x raw polygon increase over 220x220!)
+ *   with C-infinity cubic foveated vertex concentration (0.032-unit central vertex spacing = 66x areal wave density!)
+ *   while scaling gracefully on headless CI software rasterizers.
+ * - Renders multi-mode zero-point vacuum wave superposition, analytical wave-slope Fresnel luminescence,
+ *   hierarchical 1x / 4x / 8x anti-aliased gauge micro-lattices, and smooth 1:1 excitation ripples.
  */
 function createInfiniteQuantumFieldMesh(
     yPos: number,
@@ -52,9 +54,27 @@ function createInfiniteQuantumFieldMesh(
     gridColorHex: number,
     eventsUniform: { value: THREE.Vector4[] },
     ringsUniform: { value: THREE.Vector4[] },
+    isSoftwareRenderer = false,
 ): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
-    const geom = new THREE.PlaneGeometry(58, 58, 220, 220);
+    const segs = isSoftwareRenderer ? 260 : 680;
+    const span = 58;
+    const halfSpan = span * 0.5;
+    const geom = new THREE.PlaneGeometry(span, span, segs, segs);
     geom.rotateX(-Math.PI / 2);
+
+    // Smooth C-infinity foveated vertex redistribution: concentrates 8.1x finer linear (66x areal) vertex density
+    // across the central [-8..+8] quantum wave-interaction corridor while still reaching +-29 at the infinite horizon!
+    const posAttr = geom.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+        const u = posAttr.getX(i) / halfSpan; // -1 .. +1
+        const v = posAttr.getZ(i) / halfSpan; // -1 .. +1
+        const wx = halfSpan * u * (0.36 + 0.64 * u * u);
+        const wz = halfSpan * v * (0.36 + 0.64 * v * v);
+        posAttr.setX(i, wx);
+        posAttr.setZ(i, wz);
+    }
+    posAttr.needsUpdate = true;
+    geom.computeBoundingSphere();
 
     const mat = new THREE.ShaderMaterial({
         transparent: true,
@@ -79,37 +99,64 @@ function createInfiniteQuantumFieldMesh(
             uniform vec4 uRings[16];
 
             varying vec2 vXZ;
+            varying vec3 vWorldPos;
             varying float vExcitation;
+            varying vec2 vSlope;
 
             void main() {
                 vec3 p = position;
                 vXZ = p.xz;
 
-                // Subtle zero-point background vacuum hum
-                float disp = 0.055 * sin(p.x * 0.9 + uTime * 1.4) * cos(p.z * 0.9 - uTime * 1.2);
+                // Multi-harmonic zero-point quantum vacuum wave superposition + exact analytical partial derivatives!
+                float a1 = p.x * 1.15 + p.z * 0.45 + uTime * 1.45;
+                float a2 = p.x * 0.52 - p.z * 1.25 - uTime * 1.22;
+                float a3 = p.x * 2.35 + p.z * 1.95 - uTime * 2.15;
+                float a4 = p.x * 3.80 - p.z * 3.40 + uTime * 2.85;
+
+                float disp = 0.042 * sin(a1) + 0.036 * cos(a2) + 0.016 * sin(a3) + 0.008 * cos(a4);
+                float dDispDx = 0.042 * 1.15 * cos(a1) - 0.036 * 0.52 * sin(a2) + 0.016 * 2.35 * cos(a3) - 0.008 * 3.80 * sin(a4);
+                float dDispDz = 0.042 * 0.45 * cos(a1) + 0.036 * 1.25 * sin(a2) + 0.016 * 1.95 * cos(a3) + 0.008 * 3.40 * sin(a4);
+
                 float excite = 0.0;
 
-                // Localized Gaussian wave-packet pinches where particles are launching,
-                // plus concentric ring ripples radiating after mid-space cancellation!
+                // Smooth C-infinity Gaussian wave-packet pinches + fine multi-crest concentric interference wave trains
                 for (int i = 0; i < 16; i++) {
                     vec2 d = p.xz - uEvents[i].xy;
                     float r2 = dot(d, d);
-                    float pinch = uEvents[i].z * exp(-r2 * uEvents[i].w);
+                    float w = uEvents[i].w;
+                    float expTerm = exp(-r2 * w);
+                    // Subtle secondary wave packet collar around the main Gaussian excitation peak
+                    float collar = cos(sqrt(r2 + 0.0004) * 5.2);
+                    float pinch = uEvents[i].z * expTerm * (0.82 + 0.18 * collar);
                     disp += uPullSign * pinch;
-                    excite += abs(pinch) * 1.35;
+
+                    // Analytical gradient of Gaussian pinch for silky per-vertex/per-pixel wave-slope shading
+                    vec2 gradPinch = (-2.0 * w * uPullSign * pinch) * d;
+                    dDispDx += gradPinch.x;
+                    dDispDz += gradPinch.y;
+                    excite += abs(uEvents[i].z) * expTerm * 1.35;
 
                     float ringAmp = uRings[i].w;
                     if (ringAmp > 0.001) {
-                        float dist = sqrt(r2);
+                        float dist = sqrt(r2 + 0.0001);
                         float dr = dist - uRings[i].z;
-                        float ringWave = ringAmp * cos(dr * 6.5) * exp(-dr * dr * 2.4);
+                        float env = exp(-dr * dr * 2.35);
+                        float carrier = cos(dr * 9.2);
+                        float ringWave = ringAmp * carrier * env;
                         disp += ringWave;
-                        excite += abs(ringWave) * 1.8;
+
+                        float dRingDdist = ringAmp * env * (-9.2 * sin(dr * 9.2) - 4.7 * dr * carrier);
+                        vec2 dir = d / dist;
+                        dDispDx += dRingDdist * dir.x;
+                        dDispDz += dRingDdist * dir.y;
+                        excite += abs(ringWave) * 2.0 + ringAmp * env * 0.45;
                     }
                 }
 
                 p.y += disp;
-                vExcitation = clamp(excite, 0.0, 1.5);
+                vWorldPos = (modelMatrix * vec4(p, 1.0)).xyz;
+                vSlope = vec2(dDispDx, dDispDz);
+                vExcitation = clamp(excite, 0.0, 1.6);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }
         `,
@@ -119,22 +166,49 @@ function createInfiniteQuantumFieldMesh(
             uniform float uFade;
 
             varying vec2 vXZ;
+            varying vec3 vWorldPos;
             varying float vExcitation;
+            varying vec2 vSlope;
+
+            float filteredGridLine(vec2 coord, float thickness) {
+                vec2 fw = max(fwidth(coord), vec2(0.0001));
+                vec2 g = abs(fract(coord - 0.5) - 0.5) / fw;
+                float d = min(g.x, g.y);
+                // Fade out ultra-fine lines smoothly before Nyquist aliasing limit at far horizon
+                float antiMoire = 1.0 - smoothstep(0.42, 0.95, max(fw.x, fw.y));
+                return (1.0 - smoothstep(0.0, thickness, d)) * antiMoire;
+            }
 
             void main() {
                 // Smooth exponential fade to infinity so zero square boundary is ever visible
                 float r2 = dot(vXZ, vXZ);
                 float horizonFade = exp(-r2 * 0.0042);
-                if (horizonFade < 0.004) discard;
+                if (horizonFade < 0.003) discard;
 
-                // Crisp anti-aliased infinite coordinate grid lines
-                vec2 grid = abs(fract(vXZ * 0.85 - 0.5) - 0.5) / fwidth(vXZ * 0.85);
-                float line = 1.0 - min(min(grid.x, grid.y), 1.0);
+                // Hierarchical 3-tier anti-aliased quantum coordinate lattice (1x major, 4x harmonic, 8x fine micro-mesh!)
+                float majorLine = filteredGridLine(vXZ * 0.85, 1.15);
+                float midLine   = filteredGridLine(vXZ * 3.40, 1.05);
+                float microLine = filteredGridLine(vXZ * 6.80, 0.98);
 
-                vec3 col = mix(uBaseColor, uGridColor, clamp(line * 0.65 + vExcitation * 0.55, 0.0, 1.0));
-                col += uGridColor * (vExcitation * 0.45);
+                // Analytical wave normal + velvety grazing-angle wave-slope luminescence (no harsh white Phong dot!)
+                vec3 n = normalize(vec3(-vSlope.x, 1.0, -vSlope.y));
+                float slopeTilt = clamp(length(vSlope) * 1.15, 0.0, 1.0);
+                vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                float ndv = abs(dot(n, viewDir));
+                float waveFresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.4) * (0.35 + 0.65 * slopeTilt);
 
-                float alpha = (0.14 + line * 0.18 + vExcitation * 0.28) * horizonFade * uFade;
+                float lattice = majorLine * 0.66
+                    + midLine * (0.24 + 0.34 * clamp(vExcitation + slopeTilt, 0.0, 1.0))
+                    + microLine * (0.11 + 0.30 * clamp(vExcitation * 1.2, 0.0, 1.0));
+
+                vec3 col = mix(
+                    uBaseColor * (0.85 + 0.35 * waveFresnel),
+                    uGridColor,
+                    clamp(lattice * 0.78 + vExcitation * 0.48 + slopeTilt * 0.25, 0.0, 1.0)
+                );
+                col += uGridColor * (vExcitation * 0.36 + microLine * vExcitation * 0.22);
+
+                float alpha = (0.12 + lattice * 0.22 + vExcitation * 0.26 + slopeTilt * 0.12) * horizonFade * uFade;
                 gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
             }
         `,
@@ -298,7 +372,7 @@ function createTrueOrbitingElectronCloud(particleCount: number, seed: number): {
 }
 
 /** Build solid 3D diorama for early layers (-1 .. 8) */
-export function buildEarlyDiorama(rungId: number): StageDiorama {
+export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): StageDiorama {
     const group = new THREE.Group();
     const tmpV = new THREE.Vector3();
 
@@ -397,8 +471,24 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         const ringsUniform = { value: ringsArr };
 
         const Y_FIELD = 1.78;
-        const fermionField = createInfiniteQuantumFieldMesh(-Y_FIELD, +1.0, 0x1668b8, 0x5ee6ff, eventsUniform, ringsUniform);
-        const bosonField = createInfiniteQuantumFieldMesh(+Y_FIELD, -1.0, 0x6a3de8, 0xffcf66, eventsUniform, ringsUniform);
+        const fermionField = createInfiniteQuantumFieldMesh(
+            -Y_FIELD,
+            +1.0,
+            0x1668b8,
+            0x5ee6ff,
+            eventsUniform,
+            ringsUniform,
+            isSoftwareRenderer,
+        );
+        const bosonField = createInfiniteQuantumFieldMesh(
+            +Y_FIELD,
+            -1.0,
+            0x6a3de8,
+            0xffcf66,
+            eventsUniform,
+            ringsUniform,
+            isSoftwareRenderer,
+        );
         group.add(fermionField.mesh, bosonField.mesh);
 
         const rand = mulberry32(10101);
@@ -509,8 +599,24 @@ export function buildEarlyDiorama(rungId: number): StageDiorama {
         //    Handles incoming 1 -> 2 transition keeping the infinite fields 100% steady (no Brownian shaking on fields!).
         const dummyEvents = { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 2.0)) };
         const dummyRings = { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) };
-        const steadyFermionField = createInfiniteQuantumFieldMesh(-1.78, +1.0, 0x1668b8, 0x5ee6ff, dummyEvents, dummyRings);
-        const steadyBosonField = createInfiniteQuantumFieldMesh(+1.78, -1.0, 0x6a3de8, 0xffcf66, dummyEvents, dummyRings);
+        const steadyFermionField = createInfiniteQuantumFieldMesh(
+            -1.78,
+            +1.0,
+            0x1668b8,
+            0x5ee6ff,
+            dummyEvents,
+            dummyRings,
+            isSoftwareRenderer,
+        );
+        const steadyBosonField = createInfiniteQuantumFieldMesh(
+            +1.78,
+            -1.0,
+            0x6a3de8,
+            0xffcf66,
+            dummyEvents,
+            dummyRings,
+            isSoftwareRenderer,
+        );
         group.add(steadyFermionField.mesh, steadyBosonField.mesh);
 
         const rand = mulberry32(20202);
