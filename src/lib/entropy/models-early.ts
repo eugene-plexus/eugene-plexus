@@ -39,13 +39,15 @@ const BOUND_NUCLEUS_POS: Array<[number, number, number]> = [
     [0.14, 0.12, 0.33],  [-0.14, -0.12, -0.33],[-0.15, 0.15, 0.29],  [0.15, -0.15, -0.29],
 ];
 
+const FIELD_EVENT_COUNT = 128;
+
 /**
- * Ultra-high-fidelity infinite horizon quantum field shader (Fermion bottom field or Boson top field).
- * - Uses 680x680 tessellation on GPUs (924,800 triangles per field = 9.55x raw polygon increase over 220x220!)
- *   with C-infinity cubic foveated vertex concentration (0.032-unit central vertex spacing = 66x areal wave density!)
- *   while scaling gracefully on headless CI software rasterizers.
- * - Renders multi-mode zero-point vacuum wave superposition, analytical wave-slope Fresnel luminescence,
- *   hierarchical 1x / 4x / 8x anti-aliased gauge micro-lattices, and smooth 1:1 excitation ripples.
+ * Ultra-high-fidelity deep-horizon infinite quantum field shader (Fermion bottom field or Boson top field).
+ * - Uses 860x860 tessellation on GPUs (1,479,200 triangles per field; 2.96M across both sheets) spanning 240x240 units
+ *   with C-infinity polynomial foveated vertex concentration (0.032-unit central vertex spacing + smooth far-field waves
+ *   extending >5x deeper toward the horizon), scaling gracefully on headless CI software rasterizers.
+ * - Evaluates 128 live particle-coupled wave excitations & post-cancellation interference ring trains across 5 depth tiers
+ *   using single-vec4 packing + spatial bounding-radius culling, plus 4-tier multiscale anti-aliased gauge lattices.
  */
 function createInfiniteQuantumFieldMesh(
     yPos: number,
@@ -53,23 +55,24 @@ function createInfiniteQuantumFieldMesh(
     baseColorHex: number,
     gridColorHex: number,
     eventsUniform: { value: THREE.Vector4[] },
-    ringsUniform: { value: THREE.Vector4[] },
     isSoftwareRenderer = false,
 ): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
-    const segs = isSoftwareRenderer ? 260 : 680;
-    const span = 58;
+    const segs = isSoftwareRenderer ? 340 : 860;
+    const span = 240;
     const halfSpan = span * 0.5;
     const geom = new THREE.PlaneGeometry(span, span, segs, segs);
     geom.rotateX(-Math.PI / 2);
 
-    // Smooth C-infinity foveated vertex redistribution: concentrates 8.1x finer linear (66x areal) vertex density
-    // across the central [-8..+8] quantum wave-interaction corridor while still reaching +-29 at the infinite horizon!
+    // Smooth C-infinity foveated vertex redistribution: preserves razor-fine 0.032-unit spacing up close
+    // while carrying smooth curved wave geometry across the entire 5x+ deep horizon out to +-120!
     const posAttr = geom.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < posAttr.count; i++) {
         const u = posAttr.getX(i) / halfSpan; // -1 .. +1
         const v = posAttr.getZ(i) / halfSpan; // -1 .. +1
-        const wx = halfSpan * u * (0.36 + 0.64 * u * u);
-        const wz = halfSpan * v * (0.36 + 0.64 * v * v);
+        const u2 = u * u;
+        const v2 = v * v;
+        const wx = halfSpan * u * (0.115 + 0.345 * u2 + 0.54 * u2 * u2);
+        const wz = halfSpan * v * (0.115 + 0.345 * v2 + 0.54 * v2 * v2);
         posAttr.setX(i, wx);
         posAttr.setZ(i, wz);
     }
@@ -87,16 +90,15 @@ function createInfiniteQuantumFieldMesh(
             uPullSign: { value: pullSign },
             uBaseColor: { value: new THREE.Color(baseColorHex) },
             uGridColor: { value: new THREE.Color(gridColorHex) },
-            // xy = (x, z), z = gaussian pinch amplitude, w = gaussian width
+            // Packed event vec4: xy = (x, z);
+            // if z > 0 -> Phase A Gaussian pinch (z = pinchAmp, w = gaussianWidth);
+            // if z < 0 -> Phase B post-cancellation interference ring (-z = ringAmp, w = ringRadius)
             uEvents: eventsUniform,
-            // xy = (x, z), z = expanding ring radius, w = ring amplitude (post-cancellation ripple)
-            uRings: ringsUniform,
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
             uniform float uPullSign;
-            uniform vec4 uEvents[16];
-            uniform vec4 uRings[16];
+            uniform vec4 uEvents[${FIELD_EVENT_COUNT}];
 
             varying vec2 vXZ;
             varying vec3 vWorldPos;
@@ -106,57 +108,76 @@ function createInfiniteQuantumFieldMesh(
             void main() {
                 vec3 p = position;
                 vXZ = p.xz;
+                float radialDist = length(p.xz);
+                float farBlend = smoothstep(10.0, 44.0, radialDist);
 
-                // Multi-harmonic zero-point quantum vacuum wave superposition + exact analytical partial derivatives!
+                // Multi-scale zero-point quantum vacuum wave superposition:
+                // Broad oceanic horizon swells across the 4x vista + crisp local quantum modes + exact analytical slopes
+                float a0 = p.x * 0.21 + p.z * 0.17 + uTime * 0.68;
+                float b0 = p.x * 0.16 - p.z * 0.23 - uTime * 0.57;
                 float a1 = p.x * 1.15 + p.z * 0.45 + uTime * 1.45;
                 float a2 = p.x * 0.52 - p.z * 1.25 - uTime * 1.22;
                 float a3 = p.x * 2.35 + p.z * 1.95 - uTime * 2.15;
                 float a4 = p.x * 3.80 - p.z * 3.40 + uTime * 2.85;
 
-                float disp = 0.042 * sin(a1) + 0.036 * cos(a2) + 0.016 * sin(a3) + 0.008 * cos(a4);
-                float dDispDx = 0.042 * 1.15 * cos(a1) - 0.036 * 0.52 * sin(a2) + 0.016 * 2.35 * cos(a3) - 0.008 * 3.80 * sin(a4);
-                float dDispDz = 0.042 * 0.45 * cos(a1) + 0.036 * 1.25 * sin(a2) + 0.016 * 1.95 * cos(a3) + 0.008 * 3.40 * sin(a4);
+                float fineAtten = 1.0 - 0.78 * farBlend;
+                float disp = 0.068 * sin(a0) + 0.056 * cos(b0)
+                    + 0.040 * sin(a1) + 0.034 * cos(a2)
+                    + fineAtten * (0.016 * sin(a3) + 0.008 * cos(a4));
+
+                float dDispDx = 0.068 * 0.21 * cos(a0) - 0.056 * 0.16 * sin(b0)
+                    + 0.040 * 1.15 * cos(a1) - 0.034 * 0.52 * sin(a2)
+                    + fineAtten * (0.016 * 2.35 * cos(a3) - 0.008 * 3.80 * sin(a4));
+                float dDispDz = 0.068 * 0.17 * cos(a0) + 0.056 * 0.23 * sin(b0)
+                    + 0.040 * 0.45 * cos(a1) + 0.034 * 1.25 * sin(a2)
+                    + fineAtten * (0.016 * 1.95 * cos(a3) + 0.008 * 3.40 * sin(a4));
 
                 float excite = 0.0;
 
-                // Smooth C-infinity Gaussian wave-packet pinches + fine multi-crest concentric interference wave trains
-                for (int i = 0; i < 16; i++) {
-                    vec2 d = p.xz - uEvents[i].xy;
-                    float r2 = dot(d, d);
-                    float w = uEvents[i].w;
-                    float expTerm = exp(-r2 * w);
-                    // Subtle secondary wave packet collar around the main Gaussian excitation peak
-                    float collar = cos(sqrt(r2 + 0.0004) * 5.2);
-                    float pinch = uEvents[i].z * expTerm * (0.82 + 0.18 * collar);
-                    disp += uPullSign * pinch;
+                // Spatially-culled C-infinity Gaussian wave-packet pinches + concentric interference wave trains across 96 pairs
+                for (int i = 0; i < ${FIELD_EVENT_COUNT}; i++) {
+                    vec4 ev = uEvents[i];
+                    if (abs(ev.z) > 0.0008) {
+                        vec2 d = p.xz - ev.xy;
+                        float r2 = dot(d, d);
+                        if (r2 < 64.0) {
+                            if (ev.z > 0.0) {
+                                float w = ev.w;
+                                float expTerm = exp(-r2 * w);
+                                float collarFreq = mix(5.2, 2.7, farBlend);
+                                float collar = cos(sqrt(r2 + 0.0004) * collarFreq);
+                                float pinch = ev.z * expTerm * (0.84 + 0.16 * collar);
+                                disp += uPullSign * pinch;
 
-                    // Analytical gradient of Gaussian pinch for silky per-vertex/per-pixel wave-slope shading
-                    vec2 gradPinch = (-2.0 * w * uPullSign * pinch) * d;
-                    dDispDx += gradPinch.x;
-                    dDispDz += gradPinch.y;
-                    excite += abs(uEvents[i].z) * expTerm * 1.35;
+                                vec2 gradPinch = (-2.0 * w * uPullSign * pinch) * d;
+                                dDispDx += gradPinch.x;
+                                dDispDz += gradPinch.y;
+                                excite += ev.z * expTerm * 1.42;
+                            } else {
+                                float ringAmp = -ev.z;
+                                float dist = sqrt(r2 + 0.0001);
+                                float dr = dist - ev.w;
+                                float envSharp = mix(2.35, 1.30, farBlend);
+                                float ringFreq = mix(9.2, 4.4, farBlend);
+                                float env = exp(-dr * dr * envSharp);
+                                float carrier = cos(dr * ringFreq);
+                                float ringWave = ringAmp * carrier * env;
+                                disp += ringWave;
 
-                    float ringAmp = uRings[i].w;
-                    if (ringAmp > 0.001) {
-                        float dist = sqrt(r2 + 0.0001);
-                        float dr = dist - uRings[i].z;
-                        float env = exp(-dr * dr * 2.35);
-                        float carrier = cos(dr * 9.2);
-                        float ringWave = ringAmp * carrier * env;
-                        disp += ringWave;
-
-                        float dRingDdist = ringAmp * env * (-9.2 * sin(dr * 9.2) - 4.7 * dr * carrier);
-                        vec2 dir = d / dist;
-                        dDispDx += dRingDdist * dir.x;
-                        dDispDz += dRingDdist * dir.y;
-                        excite += abs(ringWave) * 2.0 + ringAmp * env * 0.45;
+                                float dRingDdist = ringAmp * env * (-ringFreq * sin(dr * ringFreq) - 2.0 * envSharp * dr * carrier);
+                                vec2 dir = d / dist;
+                                dDispDx += dRingDdist * dir.x;
+                                dDispDz += dRingDdist * dir.y;
+                                excite += abs(ringWave) * 2.15 + ringAmp * env * 0.55;
+                            }
+                        }
                     }
                 }
 
                 p.y += disp;
                 vWorldPos = (modelMatrix * vec4(p, 1.0)).xyz;
                 vSlope = vec2(dDispDx, dDispDz);
-                vExcitation = clamp(excite, 0.0, 1.6);
+                vExcitation = clamp(excite, 0.0, 1.65);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }
         `,
@@ -180,35 +201,40 @@ function createInfiniteQuantumFieldMesh(
             }
 
             void main() {
-                // Smooth exponential fade to infinity so zero square boundary is ever visible
+                // Deep 5x+ horizon fade with smooth outer boundary guard so zero square edge ever appears
                 float r2 = dot(vXZ, vXZ);
-                float horizonFade = exp(-r2 * 0.0042);
+                float r = sqrt(r2);
+                float edgeGuard = 1.0 - smoothstep(92.0, 118.0, r);
+                float horizonFade = exp(-r2 * 0.00018) * edgeGuard;
                 if (horizonFade < 0.003) discard;
 
-                // Hierarchical 3-tier anti-aliased quantum coordinate lattice (1x major, 4x harmonic, 8x fine micro-mesh!)
+                // Hierarchical 4-tier multiscale anti-aliased quantum coordinate lattice:
+                // 0.25x macro horizon sectors (clean perspective to 4x+ depth) + 1x major + 4x harmonic + 8x micro-mesh!
+                float macroLine = filteredGridLine(vXZ * 0.2125, 1.22);
                 float majorLine = filteredGridLine(vXZ * 0.85, 1.15);
                 float midLine   = filteredGridLine(vXZ * 3.40, 1.05);
                 float microLine = filteredGridLine(vXZ * 6.80, 0.98);
 
                 // Analytical wave normal + velvety grazing-angle wave-slope luminescence (no harsh white Phong dot!)
                 vec3 n = normalize(vec3(-vSlope.x, 1.0, -vSlope.y));
-                float slopeTilt = clamp(length(vSlope) * 1.15, 0.0, 1.0);
+                float slopeTilt = clamp(length(vSlope) * 1.18, 0.0, 1.0);
                 vec3 viewDir = normalize(cameraPosition - vWorldPos);
                 float ndv = abs(dot(n, viewDir));
                 float waveFresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.4) * (0.35 + 0.65 * slopeTilt);
 
-                float lattice = majorLine * 0.66
+                float primaryGrid = max(macroLine * 0.64, majorLine * 0.66) + macroLine * 0.12;
+                float lattice = primaryGrid
                     + midLine * (0.24 + 0.34 * clamp(vExcitation + slopeTilt, 0.0, 1.0))
                     + microLine * (0.11 + 0.30 * clamp(vExcitation * 1.2, 0.0, 1.0));
 
                 vec3 col = mix(
                     uBaseColor * (0.85 + 0.35 * waveFresnel),
                     uGridColor,
-                    clamp(lattice * 0.78 + vExcitation * 0.48 + slopeTilt * 0.25, 0.0, 1.0)
+                    clamp(lattice * 0.78 + vExcitation * 0.50 + slopeTilt * 0.26, 0.0, 1.0)
                 );
-                col += uGridColor * (vExcitation * 0.36 + microLine * vExcitation * 0.22);
+                col += uGridColor * (vExcitation * 0.38 + microLine * vExcitation * 0.22);
 
-                float alpha = (0.12 + lattice * 0.22 + vExcitation * 0.26 + slopeTilt * 0.12) * horizonFade * uFade;
+                float alpha = (0.12 + lattice * 0.22 + vExcitation * 0.30 + slopeTilt * 0.14) * horizonFade * uFade;
                 gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
             }
         `,
@@ -460,15 +486,12 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
     }
 
     if (rungId === 1) {
-        // 1: Quantum Fields — TWO Infinite Horizon Translucent Fields:
+        // 1: Quantum Fields — TWO Infinite Horizon Translucent Fields spanning >4x deep vista:
         //    Bottom = Fermion (Matter) Field; Top = Boson (Force) Field (above camera eye-level!).
-        //    Localized Gaussian ripples swell on both fields as counter-traveling excitations launch
-        //    toward each other and CANCEL OUT on collision in mid-space!
-        const EVENT_COUNT = 16;
-        const eventsArr = Array.from({ length: EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 2.2));
-        const ringsArr = Array.from({ length: EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 0));
+        //    96 localized Gaussian ripples swell across foreground, midground, far field, and 4x+ deep horizon
+        //    as counter-traveling excitations launch toward each other and CANCEL OUT on collision in mid-space!
+        const eventsArr = Array.from({ length: FIELD_EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 1.0));
         const eventsUniform = { value: eventsArr };
-        const ringsUniform = { value: ringsArr };
 
         const Y_FIELD = 1.78;
         const fermionField = createInfiniteQuantumFieldMesh(
@@ -477,7 +500,6 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x1668b8,
             0x5ee6ff,
             eventsUniform,
-            ringsUniform,
             isSoftwareRenderer,
         );
         const bosonField = createInfiniteQuantumFieldMesh(
@@ -486,7 +508,6 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x6a3de8,
             0xffcf66,
             eventsUniform,
-            ringsUniform,
             isSoftwareRenderer,
         );
         group.add(fermionField.mesh, bosonField.mesh);
@@ -497,13 +518,21 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         const flashRingMat = createFresnelShellMaterial(0x9ee8ff, 2.0, 0.02, 0.72);
         flashRingMat.userData.keepDepthWriteOff = true;
 
-        const orbGeom = new THREE.SphereGeometry(0.11, 18, 18);
+        const orbGeom = new THREE.SphereGeometry(0.11, 16, 16);
         // 3D spherical wave-interference cancellation shell (never looks like a flat edge-on bar at pitch = 0!)
-        const cancelRingGeom = new THREE.SphereGeometry(0.24, 20, 20);
+        const cancelRingGeom = new THREE.SphereGeometry(0.24, 18, 18);
 
+        const GOLDEN_ANGLE = 2.399963229728653;
         const pairs: Array<{
             x: number;
             z: number;
+            rad: number;
+            farMix: number;
+            pinchPeak: number;
+            pinchWidth: number;
+            ringMaxR: number;
+            ringPeakAmp: number;
+            orbBoost: number;
             speed: number;
             phase: number;
             botOrb: THREE.Mesh;
@@ -511,12 +540,39 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             cancelFlash: THREE.Mesh;
         }> = [];
 
-        for (let i = 0; i < EVENT_COUNT; i++) {
-            const ang = (i / EVENT_COUNT) * Math.PI * 2 + (rand() - 0.5) * 0.35;
-            // Pin two hero cancellation pairs right in center-foreground so wave-particle cancellations read immediately
-            const rad = i === 0 ? 0.35 : i === 8 ? 0.95 : 0.75 + (i % 5) * 1.12 + rand() * 0.5;
-            const x = i === 0 ? 0.05 : Math.cos(ang) * rad;
-            const z = i === 0 ? 0.42 : Math.sin(ang) * rad * 0.85;
+        for (let i = 0; i < FIELD_EVENT_COUNT; i++) {
+            // Golden-angle spiral placement across 5 continuous radial tiers out to r = 78 (>5.8x deeper camera vista!)
+            const ang = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.28;
+            let rad: number;
+            if (i === 0) {
+                rad = 0.42;
+            } else if (i === 1) {
+                rad = 1.02;
+            } else if (i < 18) {
+                // Tier 0: Foreground & near-midground (r = 1.15 .. 6.6)
+                const f = (i - 2) / 16;
+                rad = 1.15 + f * 5.2 + rand() * 0.55;
+            } else if (i < 42) {
+                // Tier 1: Intermediate expanse ~2x back (r = 6.9 .. 19.5)
+                const f = (i - 18) / 24;
+                rad = 6.9 + f * 12.0 + rand() * 0.9;
+            } else if (i < 72) {
+                // Tier 2: Far quantum field ~3x back (r = 20.0 .. 38.0)
+                const f = (i - 42) / 30;
+                rad = 20.0 + f * 17.0 + rand() * 1.2;
+            } else if (i < 102) {
+                // Tier 3: Deep 4x+ horizon (r = 38.5 .. 57.5, camera distance D up to ~68)
+                const f = (i - 72) / 30;
+                rad = 38.5 + f * 17.8 + rand() * 1.4;
+            } else {
+                // Tier 4: Ultra-deep vanishing horizon ~5.5x back (r = 58.0 .. 78.0, camera distance D up to ~88!)
+                const f = (i - 102) / (FIELD_EVENT_COUNT - 102);
+                rad = 58.0 + f * 18.5 + rand() * 1.6;
+            }
+
+            const x = i === 0 ? 0.05 : i === 1 ? -0.82 : Math.cos(ang) * rad;
+            const z = i === 0 ? 0.42 : i === 1 ? -0.55 : Math.sin(ang) * rad;
+            const farMix = smooth01(7.0, 72.0, rad);
 
             const botOrb = new THREE.Mesh(orbGeom, fermionOrbMat);
             const topOrb = new THREE.Mesh(orbGeom, bosonOrbMat);
@@ -526,8 +582,17 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             pairs.push({
                 x,
                 z,
-                speed: 0.32 + (i % 4) * 0.07,
-                phase: i / EVENT_COUNT,
+                rad,
+                farMix,
+                // True physical scale perspective diminution (tiny +16% AA floor at extreme depth so distant sparks shrink naturally!)
+                pinchPeak: 0.56 + farMix * 0.12,
+                pinchWidth: 0.95 - farMix * 0.56,
+                ringMaxR: 3.4 + farMix * 1.25,
+                ringPeakAmp: 0.24 + farMix * 0.08,
+                orbBoost: 1.0 + farMix * 0.16,
+                speed: 0.28 + (i % 5) * 0.055 + rand() * 0.04,
+                // Low-discrepancy golden-ratio phase decorrelates distance tiers so every depth band has active flight & flashes at once!
+                phase: (i * 0.61803398875 + rand() * 0.09) % 1,
                 botOrb,
                 topOrb,
                 cancelFlash,
@@ -546,22 +611,21 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                 fermionField.mat.uniforms.uTime.value = t;
                 bosonField.mat.uniforms.uTime.value = t;
 
-                for (let i = 0; i < EVENT_COUNT; i++) {
+                for (let i = 0; i < FIELD_EVENT_COUNT; i++) {
                     const pr = pairs[i];
                     const u = (t * pr.speed + pr.phase) % 1;
 
                     if (u < 0.52) {
                         // Phase A (0 .. 0.52): Smooth localized Gaussian wave swell on BOTH fields -> counter-particles travel toward y=0!
-                        const travel = u / 0.52; // 0 at field surface -> 1 at collision midpoint!
-                        const pinchAmp = 0.56 * Math.sin(Math.min(1, travel * 1.45) * Math.PI);
-                        eventsArr[i].set(pr.x, pr.z, pinchAmp, 0.95);
-                        ringsArr[i].set(pr.x, pr.z, 0, 0);
+                        const travel = u / 0.52;
+                        const pinchAmp = pr.pinchPeak * Math.sin(Math.min(1, travel * 1.45) * Math.PI);
+                        eventsArr[i].set(pr.x, pr.z, Math.max(0.001, pinchAmp), pr.pinchWidth);
 
-                        const startY = Y_FIELD - pinchAmp * 0.85;
+                        const startY = Y_FIELD - pinchAmp * 0.82;
                         const curY = startY * (1.0 - Math.pow(travel, 1.15));
 
                         // Swell out of field wave, peak mid-flight, cancel sharply on collision at travel -> 1!
-                        const orbScale = Math.sin(travel * Math.PI) * 1.28;
+                        const orbScale = Math.sin(travel * Math.PI) * 1.28 * pr.orbBoost;
                         pr.botOrb.visible = true;
                         pr.topOrb.visible = true;
                         pr.botOrb.position.set(pr.x, -curY, pr.z);
@@ -571,9 +635,9 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                         pr.cancelFlash.visible = false;
                     } else {
                         // Phase B (0.52 .. 1.0): Particles mutually CANCELLED OUT! Expanding 3D destructive-interference shell + field ripple rings!
-                        const after = (u - 0.52) / 0.48; // 0 .. 1
-                        eventsArr[i].set(pr.x, pr.z, 0, 0.95);
-                        ringsArr[i].set(pr.x, pr.z, after * 3.4, (1.0 - after) * 0.24);
+                        const after = (u - 0.52) / 0.48;
+                        const ringAmp = (1.0 - after) * pr.ringPeakAmp;
+                        eventsArr[i].set(pr.x, pr.z, -Math.max(0.001, ringAmp), after * pr.ringMaxR);
 
                         pr.botOrb.visible = false;
                         pr.topOrb.visible = false;
@@ -582,7 +646,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                             const fProg = after / 0.38;
                             pr.cancelFlash.visible = true;
                             pr.cancelFlash.position.set(pr.x, 0, pr.z);
-                            const s = (0.35 + fProg * 1.55) * (1.0 - fProg * 0.35);
+                            const s = (0.35 + fProg * 1.55) * (1.0 - fProg * 0.35) * pr.orbBoost;
                             pr.cancelFlash.scale.set(s * 1.25, s * 0.85, s * 1.25);
                         } else {
                             pr.cancelFlash.visible = false;
@@ -597,15 +661,13 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         // 2: Quarks & Electrons — Free Fermions (solid Red/Green/Blue Quarks + cyan-white Electrons, ZERO orbital rings!)
         //    and linear darting Golden Boson Force-Carrier Wave-Packets!
         //    Handles incoming 1 -> 2 transition keeping the infinite fields 100% steady (no Brownian shaking on fields!).
-        const dummyEvents = { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 2.0)) };
-        const dummyRings = { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) };
+        const dummyEvents = { value: Array.from({ length: FIELD_EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 1.0)) };
         const steadyFermionField = createInfiniteQuantumFieldMesh(
             -1.78,
             +1.0,
             0x1668b8,
             0x5ee6ff,
             dummyEvents,
-            dummyRings,
             isSoftwareRenderer,
         );
         const steadyBosonField = createInfiniteQuantumFieldMesh(
@@ -614,7 +676,6 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x6a3de8,
             0xffcf66,
             dummyEvents,
-            dummyRings,
             isSoftwareRenderer,
         );
         group.add(steadyFermionField.mesh, steadyBosonField.mesh);

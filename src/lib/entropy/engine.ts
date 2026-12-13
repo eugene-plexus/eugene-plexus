@@ -79,7 +79,7 @@ export class ObservatoryEngine {
         this.onFrameCallback = onFrame;
 
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 120);
+        this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 320);
         this.camera.position.set(0, 0, 10.2);
         this.rootGroup = new THREE.Group();
         this.solidModelsGroup = new THREE.Group();
@@ -181,7 +181,7 @@ export class ObservatoryEngine {
         for (let i = 0; i < starCount; i++) {
             const u = nextRand() * Math.PI * 2;
             const v = Math.acos(2 * nextRand() - 1);
-            const r = 14 + nextRand() * 28;
+            const r = 18 + nextRand() * 68;
             starPos[i * 3] = r * Math.sin(v) * Math.cos(u);
             starPos[i * 3 + 1] = r * Math.sin(v) * Math.sin(u);
             starPos[i * 3 + 2] = r * Math.cos(v);
