@@ -55,9 +55,11 @@ function createInfiniteQuantumFieldMesh(
     baseColorHex: number,
     gridColorHex: number,
     eventsUniform: { value: THREE.Vector4[] },
+    activeEventCount: number,
     isSoftwareRenderer = false,
 ): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
-    const segs = isSoftwareRenderer ? 340 : 860;
+    const segs = isSoftwareRenderer ? 180 : 860;
+    const loopCap = Math.max(1, activeEventCount);
     const span = 240;
     const halfSpan = span * 0.5;
     const geom = new THREE.PlaneGeometry(span, span, segs, segs);
@@ -90,6 +92,7 @@ function createInfiniteQuantumFieldMesh(
             uPullSign: { value: pullSign },
             uBaseColor: { value: new THREE.Color(baseColorHex) },
             uGridColor: { value: new THREE.Color(gridColorHex) },
+            uEventCount: { value: activeEventCount },
             // Packed event vec4: xy = (x, z);
             // if z > 0 -> Phase A Gaussian pinch (z = pinchAmp, w = gaussianWidth);
             // if z < 0 -> Phase B post-cancellation interference ring (-z = ringAmp, w = ringRadius)
@@ -98,7 +101,8 @@ function createInfiniteQuantumFieldMesh(
         vertexShader: /* glsl */ `
             uniform float uTime;
             uniform float uPullSign;
-            uniform vec4 uEvents[${FIELD_EVENT_COUNT}];
+            uniform int uEventCount;
+            uniform vec4 uEvents[${loopCap}];
 
             varying vec2 vXZ;
             varying vec3 vWorldPos;
@@ -134,8 +138,9 @@ function createInfiniteQuantumFieldMesh(
 
                 float excite = 0.0;
 
-                // Spatially-culled C-infinity Gaussian wave-packet pinches + concentric interference wave trains across 96 pairs
-                for (int i = 0; i < ${FIELD_EVENT_COUNT}; i++) {
+                // Dynamic uEventCount guard prevents HLSL/LLVM massive compile-time loop unrolling and skips Stage 2 idle fields
+                for (int i = 0; i < ${loopCap}; i++) {
+                    if (i >= uEventCount) break;
                     vec4 ev = uEvents[i];
                     if (abs(ev.z) > 0.0008) {
                         vec2 d = p.xz - ev.xy;
@@ -486,11 +491,12 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
     }
 
     if (rungId === 1) {
-        // 1: Quantum Fields — TWO Infinite Horizon Translucent Fields spanning >4x deep vista:
+        // 1: Quantum Fields — TWO Infinite Horizon Translucent Fields spanning >5x deep vista:
         //    Bottom = Fermion (Matter) Field; Top = Boson (Force) Field (above camera eye-level!).
-        //    96 localized Gaussian ripples swell across foreground, midground, far field, and 4x+ deep horizon
+        //    128 localized Gaussian ripples on GPUs (20 on headless CI software rasterizer) swell across 5 depth tiers
         //    as counter-traveling excitations launch toward each other and CANCEL OUT on collision in mid-space!
-        const eventsArr = Array.from({ length: FIELD_EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 1.0));
+        const pairCount = isSoftwareRenderer ? 20 : FIELD_EVENT_COUNT;
+        const eventsArr = Array.from({ length: pairCount }, () => new THREE.Vector4(0, 0, 0, 1.0));
         const eventsUniform = { value: eventsArr };
 
         const Y_FIELD = 1.78;
@@ -500,6 +506,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x1668b8,
             0x5ee6ff,
             eventsUniform,
+            pairCount,
             isSoftwareRenderer,
         );
         const bosonField = createInfiniteQuantumFieldMesh(
@@ -508,6 +515,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x6a3de8,
             0xffcf66,
             eventsUniform,
+            pairCount,
             isSoftwareRenderer,
         );
         group.add(fermionField.mesh, bosonField.mesh);
@@ -540,33 +548,34 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             cancelFlash: THREE.Mesh;
         }> = [];
 
-        for (let i = 0; i < FIELD_EVENT_COUNT; i++) {
+        for (let i = 0; i < pairCount; i++) {
             // Golden-angle spiral placement across 5 continuous radial tiers out to r = 78 (>5.8x deeper camera vista!)
             const ang = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.28;
+            const normIdx = pairCount > 2 ? (i - 2) / (pairCount - 2) : 0;
             let rad: number;
             if (i === 0) {
                 rad = 0.42;
             } else if (i === 1) {
                 rad = 1.02;
-            } else if (i < 18) {
+            } else if (normIdx < 0.13) {
                 // Tier 0: Foreground & near-midground (r = 1.15 .. 6.6)
-                const f = (i - 2) / 16;
+                const f = normIdx / 0.13;
                 rad = 1.15 + f * 5.2 + rand() * 0.55;
-            } else if (i < 42) {
+            } else if (normIdx < 0.32) {
                 // Tier 1: Intermediate expanse ~2x back (r = 6.9 .. 19.5)
-                const f = (i - 18) / 24;
+                const f = (normIdx - 0.13) / 0.19;
                 rad = 6.9 + f * 12.0 + rand() * 0.9;
-            } else if (i < 72) {
+            } else if (normIdx < 0.56) {
                 // Tier 2: Far quantum field ~3x back (r = 20.0 .. 38.0)
-                const f = (i - 42) / 30;
+                const f = (normIdx - 0.32) / 0.24;
                 rad = 20.0 + f * 17.0 + rand() * 1.2;
-            } else if (i < 102) {
+            } else if (normIdx < 0.8) {
                 // Tier 3: Deep 4x+ horizon (r = 38.5 .. 57.5, camera distance D up to ~68)
-                const f = (i - 72) / 30;
+                const f = (normIdx - 0.56) / 0.24;
                 rad = 38.5 + f * 17.8 + rand() * 1.4;
             } else {
                 // Tier 4: Ultra-deep vanishing horizon ~5.5x back (r = 58.0 .. 78.0, camera distance D up to ~88!)
-                const f = (i - 102) / (FIELD_EVENT_COUNT - 102);
+                const f = (normIdx - 0.8) / 0.2;
                 rad = 58.0 + f * 18.5 + rand() * 1.6;
             }
 
@@ -611,7 +620,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                 fermionField.mat.uniforms.uTime.value = t;
                 bosonField.mat.uniforms.uTime.value = t;
 
-                for (let i = 0; i < FIELD_EVENT_COUNT; i++) {
+                for (let i = 0; i < pairCount; i++) {
                     const pr = pairs[i];
                     const u = (t * pr.speed + pr.phase) % 1;
 
@@ -661,13 +670,14 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         // 2: Quarks & Electrons — Free Fermions (solid Red/Green/Blue Quarks + cyan-white Electrons, ZERO orbital rings!)
         //    and linear darting Golden Boson Force-Carrier Wave-Packets!
         //    Handles incoming 1 -> 2 transition keeping the infinite fields 100% steady (no Brownian shaking on fields!).
-        const dummyEvents = { value: Array.from({ length: FIELD_EVENT_COUNT }, () => new THREE.Vector4(0, 0, 0, 1.0)) };
+        const dummyEvents = { value: [new THREE.Vector4(0, 0, 0, 1.0)] };
         const steadyFermionField = createInfiniteQuantumFieldMesh(
             -1.78,
             +1.0,
             0x1668b8,
             0x5ee6ff,
             dummyEvents,
+            0,
             isSoftwareRenderer,
         );
         const steadyBosonField = createInfiniteQuantumFieldMesh(
@@ -676,6 +686,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             0x6a3de8,
             0xffcf66,
             dummyEvents,
+            0,
             isSoftwareRenderer,
         );
         group.add(steadyFermionField.mesh, steadyBosonField.mesh);
