@@ -43,15 +43,17 @@ const FIELD_EVENT_COUNT = 128;
 
 /**
  * Ultra-high-fidelity deep-horizon infinite quantum field shader (Fermion bottom field or Boson top field).
- * - Uses 860x860 tessellation on GPUs (1,479,200 triangles per field; 2.96M across both sheets) spanning 240x240 units
- *   with C-infinity polynomial foveated vertex concentration (0.032-unit central vertex spacing + smooth far-field waves
- *   extending >5x deeper toward the horizon), scaling gracefully on headless CI software rasterizers.
- * - Evaluates 128 live particle-coupled wave excitations & post-cancellation interference ring trains across 5 depth tiers
- *   using single-vec4 packing + spatial bounding-radius culling, plus 4-tier multiscale anti-aliased gauge lattices.
+ * - 860x860 foveated tessellation on GPUs (2.96M triangles across both 240x240 sheets, 0.032-unit central sharpness).
+ * - Branch-cut-free Lagrangian 3D helical spin vortices: opposing virtual funnels twist in opposite chiralities
+ *   (2-arm spin-1/2 double-helix flutes on Fermion matter sheet, 1-arm spin-1 polarization spirals on Boson force sheet)
+ *   and physically unwind back into flat vacuum upon mid-air collision.
+ * - Tri-chromatic SU(3) Red/Green/Blue color excitations that additively converge into pure neutral Singlet White
+ *   wherever R + G + B vortices intersect, alongside U(1) colorless white-cyan & golden-white Electromagnetic modes.
  */
 function createInfiniteQuantumFieldMesh(
     yPos: number,
     pullSign: number,
+    isBosonSheet: boolean,
     baseColorHex: number,
     gridColorHex: number,
     eventsUniform: { value: THREE.Vector4[] },
@@ -90,39 +92,62 @@ function createInfiniteQuantumFieldMesh(
             uTime: { value: 0 },
             uFade: { value: 1.0 },
             uPullSign: { value: pullSign },
+            uIsBoson: { value: isBosonSheet ? 1.0 : 0.0 },
             uBaseColor: { value: new THREE.Color(baseColorHex) },
             uGridColor: { value: new THREE.Color(gridColorHex) },
             uEventCount: { value: activeEventCount },
-            // Packed event vec4: xy = (x, z);
-            // if z > 0 -> Phase A Gaussian pinch (z = pinchAmp, w = gaussianWidth);
-            // if z < 0 -> Phase B post-cancellation interference ring (-z = ringAmp, w = ringRadius)
+            // Packed event vec4:
+            //   xy = (x, z);
+            //   z > 0 -> Phase A pinching spin vortex (z = pinchAmp); z < 0 -> Phase B unwinding ring (-z = ringAmp);
+            //   sign(w) = spin chirality (+1/-1), floor(|w|/10) = charge type (0=R, 1=G, 2=B, 3=EM), |w|%10 = width or ringRadius
             uEvents: eventsUniform,
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
             uniform float uPullSign;
+            uniform float uIsBoson;
             uniform int uEventCount;
             uniform vec4 uEvents[${loopCap}];
 
             varying vec2 vXZ;
             varying vec3 vWorldPos;
-            varying float vExcitation;
+            varying vec3 vRgbExcite;
+            varying float vRingGlow;
+            varying float vHelixRib;
             varying vec2 vSlope;
+
+            vec3 decodeChargeColor(float typeIdx, float isBoson) {
+                if (isBoson < 0.5) {
+                    // Bottom Fermion Matter Sheet: Deep jewel-saturated R, G, B Quark Color Charges + Crisp EM Lepton
+                    if (typeIdx < 0.5) return vec3(1.00, 0.03, 0.16); // Ruby-Red color charge
+                    if (typeIdx < 1.5) return vec3(0.02, 0.96, 0.34); // Emerald-Green color charge
+                    if (typeIdx < 2.5) return vec3(0.05, 0.36, 1.00); // Sapphire-Blue color charge
+                    return vec3(0.48, 0.90, 1.00);                    // Colorless U(1) EM Lepton (electric ice-cyan)
+                } else {
+                    // Top Boson Force Sheet: Rich Molten Amber-Gold / Violet Gluon modes + Champagne-Gold EM Photon
+                    if (typeIdx < 0.5) return vec3(1.00, 0.40, 0.20); // Red-coupled gluon molten coral-gold
+                    if (typeIdx < 1.5) return vec3(0.92, 0.76, 0.18); // Green-coupled gluon warm amber-gold
+                    if (typeIdx < 2.5) return vec3(0.70, 0.44, 1.00); // Blue-coupled gluon royal violet-gold
+                    return vec3(1.00, 0.86, 0.40);                    // Pure Golden EM Photon wave
+                }
+            }
 
             void main() {
                 vec3 p = position;
-                vXZ = p.xz;
-                float radialDist = length(p.xz);
+                vec2 baseXZ = p.xz;
+                // Intrinsic Lagrangian grid coordinate stays continuous everywhere (zero atan branch-cut artifacts!)
+                vXZ = baseXZ;
+                float radialDist = length(baseXZ);
                 float farBlend = smoothstep(10.0, 44.0, radialDist);
 
                 // Multi-scale zero-point quantum vacuum wave superposition:
-                // Broad oceanic horizon swells across the 4x vista + crisp local quantum modes + exact analytical slopes
-                float a0 = p.x * 0.21 + p.z * 0.17 + uTime * 0.68;
-                float b0 = p.x * 0.16 - p.z * 0.23 - uTime * 0.57;
-                float a1 = p.x * 1.15 + p.z * 0.45 + uTime * 1.45;
-                float a2 = p.x * 0.52 - p.z * 1.25 - uTime * 1.22;
-                float a3 = p.x * 2.35 + p.z * 1.95 - uTime * 2.15;
-                float a4 = p.x * 3.80 - p.z * 3.40 + uTime * 2.85;
+                // Broad oceanic horizon swells across the 5x vista + crisp local quantum modes + exact analytical slopes
+                float a0 = baseXZ.x * 0.21 + baseXZ.y * 0.17 + uTime * 0.68;
+                float b0 = baseXZ.x * 0.16 - baseXZ.y * 0.23 - uTime * 0.57;
+                float a1 = baseXZ.x * 1.15 + baseXZ.y * 0.45 + uTime * 1.45;
+                float a2 = baseXZ.x * 0.52 - baseXZ.y * 1.25 - uTime * 1.22;
+                float a3 = baseXZ.x * 2.35 + baseXZ.y * 1.95 - uTime * 2.15;
+                float a4 = baseXZ.x * 3.80 - baseXZ.y * 3.40 + uTime * 2.85;
 
                 float fineAtten = 1.0 - 0.78 * farBlend;
                 float disp = 0.068 * sin(a0) + 0.056 * cos(b0)
@@ -136,32 +161,74 @@ function createInfiniteQuantumFieldMesh(
                     + 0.040 * 0.45 * cos(a1) + 0.034 * 1.25 * sin(a2)
                     + fineAtten * (0.016 * 1.95 * cos(a3) + 0.008 * 3.40 * sin(a4));
 
-                float excite = 0.0;
+                vec2 swirlXZ = vec2(0.0);
+                vec3 rgbExcite = vec3(0.0);
+                float ringShimmer = 0.0;
+                float helixRibSum = 0.0;
+                float rawPinchSum = 0.0;
 
                 // Dynamic uEventCount guard prevents HLSL/LLVM massive compile-time loop unrolling and skips Stage 2 idle fields
                 for (int i = 0; i < ${loopCap}; i++) {
                     if (i >= uEventCount) break;
                     vec4 ev = uEvents[i];
                     if (abs(ev.z) > 0.0008) {
-                        vec2 d = p.xz - ev.xy;
+                        vec2 d = baseXZ - ev.xy;
                         float r2 = dot(d, d);
                         if (r2 < 64.0) {
-                            if (ev.z > 0.0) {
-                                float w = ev.w;
-                                float expTerm = exp(-r2 * w);
-                                float collarFreq = mix(5.2, 2.7, farBlend);
-                                float collar = cos(sqrt(r2 + 0.0004) * collarFreq);
-                                float pinch = ev.z * expTerm * (0.84 + 0.16 * collar);
-                                disp += uPullSign * pinch;
+                            float spinSign = ev.w >= 0.0 ? 1.0 : -1.0;
+                            float absW = abs(ev.w);
+                            float typeIdx = floor(absW * 0.1 + 0.0001);
+                            float rawParam = max(0.002, absW - typeIdx * 10.0);
+                            vec3 cRgb = decodeChargeColor(typeIdx, uIsBoson);
 
-                                vec2 gradPinch = (-2.0 * w * uPullSign * pinch) * d;
+                            if (ev.z > 0.0) {
+                                float wBase = rawParam;
+                                float wNeck = mix(6.8, 2.2, farBlend);
+                                float expBase = exp(-r2 * wBase);
+                                float expNeck = exp(-r2 * wNeck);
+
+                                // Opposing top & bottom waterspout funnels twist in opposite helical chiralities!
+                                // Concentrates >210-deg tight spiral rotation into the slender hyperbolic vortex throat!
+                                float twistAngle = spinSign * uPullSign * ev.z * (1.35 * expBase + 3.25 * expNeck) * (1.0 - 0.48 * farBlend);
+                                float cT = cos(twistAngle);
+                                float sT = sin(twistAngle);
+                                swirlXZ += vec2(d.x * cT - d.y * sT, d.x * sT + d.y * cT) - d;
+
+                                // Branch-cut-free corkscrew spinor ribs visible even from dead-center eye-level (pitch = 0):
+                                // 2-arm spin-1/2 double-helix on Fermion matter sheet, 1-arm spin-1 spiral on Boson force sheet!
+                                float invR = inversesqrt(r2 + 0.003);
+                                vec2 uDir = d * invR;
+                                float rCore = r2 / (r2 + 0.045);
+                                float spPhase = spinSign * uPullSign * (sqrt(r2 + 0.001) * 6.4 - uTime * 5.6);
+                                float cP = cos(spPhase);
+                                float sP = sin(spPhase);
+                                float armWave = uIsBoson < 0.5
+                                    ? (uDir.x * uDir.x - uDir.y * uDir.y) * cP + (2.0 * uDir.x * uDir.y) * sP
+                                    : uDir.x * cP + uDir.y * sP;
+
+                                float collarFreq = mix(5.4, 2.7, farBlend);
+                                float collar = cos(sqrt(r2 + 0.0004) * collarFreq);
+                                float flute = armWave * rCore * (1.0 - 0.58 * farBlend);
+                                // Two-scale hyperbolic trumpet/waterspout profile: wide sweeping skirt + tall slender vortex horn!
+                                float hornProfile = 0.38 * expBase + 0.62 * expNeck;
+                                float pinch = ev.z * (hornProfile * (0.85 + 0.15 * flute) + 0.06 * expBase * collar);
+                                rawPinchSum += pinch;
+
+                                // Diagonal corkscrew spin rib highlight spiraling visibly up/down every funnel wall
+                                float ribCrest = pow(max(0.0, 0.5 + 0.5 * armWave), 3.0) * rCore;
+                                helixRibSum += ev.z * ribCrest * (0.45 * expBase + 1.15 * expNeck) * (1.0 - 0.55 * farBlend);
+
+                                float dProfDr2 = -0.38 * wBase * expBase - 0.62 * wNeck * expNeck;
+                                vec2 gradPinch = (2.0 * uPullSign * ev.z * dProfDr2) * d;
                                 dDispDx += gradPinch.x;
                                 dDispDz += gradPinch.y;
-                                excite += ev.z * expTerm * 1.42;
+                                // Keep color-charge concentration tightly bound to the vortex & triad intersection zone (zero distant white washout!)
+                                float chromaEnv = 0.76 * exp(-r2 * wBase * 1.25) + 1.15 * expNeck;
+                                rgbExcite += cRgb * (ev.z * chromaEnv);
                             } else {
                                 float ringAmp = -ev.z;
                                 float dist = sqrt(r2 + 0.0001);
-                                float dr = dist - ev.w;
+                                float dr = dist - rawParam;
                                 float envSharp = mix(2.35, 1.30, farBlend);
                                 float ringFreq = mix(9.2, 4.4, farBlend);
                                 float env = exp(-dr * dr * envSharp);
@@ -169,31 +236,46 @@ function createInfiniteQuantumFieldMesh(
                                 float ringWave = ringAmp * carrier * env;
                                 disp += ringWave;
 
+                                // Gentle counter-unwinding recoil returning twisted threads back to flat vacuum
+                                float unwindAngle = -spinSign * uPullSign * ringAmp * 1.35 * (1.0 - 0.5 * farBlend) * exp(-r2 * 0.45);
+                                float cU = cos(unwindAngle);
+                                float sU = sin(unwindAngle);
+                                swirlXZ += vec2(d.x * cU - d.y * sU, d.x * sU + d.y * cU) - d;
+
                                 float dRingDdist = ringAmp * env * (-ringFreq * sin(dr * ringFreq) - 2.0 * envSharp * dr * carrier);
                                 vec2 dir = d / dist;
                                 dDispDx += dRingDdist * dir.x;
                                 dDispDz += dRingDdist * dir.y;
-                                excite += abs(ringWave) * 2.15 + ringAmp * env * 0.55;
+                                // Post-annihilation ripples carry neutralized vacuum wave energy (preserving crisp sheet hues!)
+                                ringShimmer += abs(ringWave) * 1.45 + ringAmp * env * 0.28;
                             }
                         }
                     }
                 }
 
+                // Smooth hyperbolic ceiling keeps closely-spaced RGB triad skirts from ballooning past mid-gap
+                disp += uPullSign * (rawPinchSum / (1.0 + abs(rawPinchSum) * 0.42));
+                p.xz += swirlXZ;
                 p.y += disp;
                 vWorldPos = (modelMatrix * vec4(p, 1.0)).xyz;
                 vSlope = vec2(dDispDx, dDispDz);
-                vExcitation = clamp(excite, 0.0, 1.65);
+                vRgbExcite = clamp(rgbExcite, vec3(0.0), vec3(1.65));
+                vRingGlow = clamp(ringShimmer, 0.0, 1.0);
+                vHelixRib = clamp(helixRibSum, 0.0, 1.2);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }
         `,
         fragmentShader: /* glsl */ `
             uniform vec3 uBaseColor;
             uniform vec3 uGridColor;
+            uniform float uIsBoson;
             uniform float uFade;
 
             varying vec2 vXZ;
             varying vec3 vWorldPos;
-            varying float vExcitation;
+            varying vec3 vRgbExcite;
+            varying float vRingGlow;
+            varying float vHelixRib;
             varying vec2 vSlope;
 
             float filteredGridLine(vec2 coord, float thickness) {
@@ -214,7 +296,7 @@ function createInfiniteQuantumFieldMesh(
                 if (horizonFade < 0.003) discard;
 
                 // Hierarchical 4-tier multiscale anti-aliased quantum coordinate lattice:
-                // 0.25x macro horizon sectors (clean perspective to 4x+ depth) + 1x major + 4x harmonic + 8x micro-mesh!
+                // 0.25x macro horizon sectors (clean perspective to 5x+ depth) + 1x major + 4x harmonic + 8x micro-mesh!
                 float macroLine = filteredGridLine(vXZ * 0.2125, 1.22);
                 float majorLine = filteredGridLine(vXZ * 0.85, 1.15);
                 float midLine   = filteredGridLine(vXZ * 3.40, 1.05);
@@ -227,20 +309,52 @@ function createInfiniteQuantumFieldMesh(
                 float ndv = abs(dot(n, viewDir));
                 float waveFresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.4) * (0.35 + 0.65 * slopeTilt);
 
-                float primaryGrid = max(macroLine * 0.64, majorLine * 0.66) + macroLine * 0.12;
-                float lattice = primaryGrid
-                    + midLine * (0.24 + 0.34 * clamp(vExcitation + slopeTilt, 0.0, 1.0))
-                    + microLine * (0.11 + 0.30 * clamp(vExcitation * 1.2, 0.0, 1.0));
+                float eMax = max(vRgbExcite.r, max(vRgbExcite.g, vRgbExcite.b));
+                float eMin = min(vRgbExcite.r, min(vRgbExcite.g, vRgbExcite.b));
+                // SU(3) Singlet White resonance ONLY where all three Red + Green + Blue quark funnels overlap in balance!
+                float singletWhite = uIsBoson < 0.5 ? smoothstep(0.24, 0.60, eMin) : 0.0;
 
-                vec3 col = mix(
-                    uBaseColor * (0.85 + 0.35 * waveFresnel),
-                    uGridColor,
-                    clamp(lattice * 0.78 + vExcitation * 0.50 + slopeTilt * 0.26, 0.0, 1.0)
+                float activity = clamp(eMax + vRingGlow * 0.75, 0.0, 1.25);
+                float primaryGrid = max(macroLine * 0.64, majorLine * 0.68) + macroLine * 0.12;
+                float lattice = clamp(
+                    primaryGrid
+                        + midLine * (0.22 + 0.42 * clamp(activity + slopeTilt, 0.0, 1.0))
+                        + microLine * (0.10 + 0.36 * clamp(activity * 1.2, 0.0, 1.0))
+                        + vHelixRib * 0.66,
+                    0.0,
+                    1.35
                 );
-                col += uGridColor * (vExcitation * 0.38 + microLine * vExcitation * 0.22);
 
-                float alpha = (0.12 + lattice * 0.22 + vExcitation * 0.30 + slopeTilt * 0.14) * horizonFade * uFade;
-                gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+                // Subtle tri-chromatic RGB phase dispersion along flexed harmonic threads on the Fermion sheet
+                vec3 restGridTint = uGridColor;
+                if (uIsBoson < 0.5) {
+                    vec2 dispShift = vSlope * 0.095;
+                    float mR = filteredGridLine((vXZ + dispShift) * 3.40, 1.02);
+                    float mG = midLine;
+                    float mB = filteredGridLine((vXZ - dispShift) * 3.40, 1.02);
+                    vec3 prism = vec3(mR, mG, mB) * (0.15 * slopeTilt);
+                    restGridTint = clamp(uGridColor + prism, vec3(0.0), vec3(1.0));
+                }
+
+                // Preserve deep jewel-toned R/G/B and Molten Gold saturation below ACES desaturation knee,
+                // while allowing 3-way R+G+B Singlet Triad intersections to ignite crisp Alabaster White!
+                vec3 activeHue = eMax > 0.001 ? clamp(vRgbExcite / max(0.55, eMax), vec3(0.0), vec3(1.0)) * 0.90 : restGridTint;
+                activeHue = mix(activeHue, vec3(0.98, 0.99, 1.00), singletWhite * 0.95);
+
+                float exciteBlend = clamp(eMax * 1.12, 0.0, 1.0);
+                vec3 targetLineCol = mix(restGridTint * (1.0 + vRingGlow * 0.28), activeHue, exciteBlend);
+
+                // Airy, glassy translucent membrane skin so front AND back corkscrew vortex spirals shine through!
+                vec3 skinCol = mix(uBaseColor * (0.80 + 0.32 * waveFresnel), activeHue * 0.68, clamp(eMax * 0.45, 0.0, 0.60));
+                float lineMask = clamp(lattice * 0.86, 0.0, 1.0);
+                vec3 col = mix(skinCol, targetLineCol, lineMask);
+                col += activeHue * (vHelixRib * 0.30 + lattice * eMax * 0.20) + vec3(0.98, 0.99, 1.0) * (lattice * singletWhite * 0.40);
+                col = min(col, vec3(0.96));
+
+                float skinAlpha = 0.068 + eMax * 0.062 + vRingGlow * 0.042 + singletWhite * 0.055 + slopeTilt * 0.055 + waveFresnel * 0.075;
+                float lineAlpha = lattice * (0.28 + clamp(activity, 0.0, 1.1) * 0.36 + singletWhite * 0.24 + slopeTilt * 0.14);
+                float alpha = clamp(skinAlpha + lineAlpha, 0.0, 0.88) * horizonFade * uFade;
+                gl_FragColor = vec4(col, alpha);
             }
         `,
     });
@@ -249,6 +363,362 @@ function createInfiniteQuantumFieldMesh(
     const mesh = new THREE.Mesh(geom, mat);
     mesh.position.y = yPos;
     return { mesh, mat };
+}
+
+/**
+ * Condensed Quantum Spinor Wave-Packet Shader (for Stage 1 virtual excitations before Higgs rest mass solidifies them).
+ * Swirling internal helical phase bands rotating with spin chirality + feathered wave-envelope silhouette (zero hard plastic ball edge!).
+ */
+function createSpinorWavePacketMaterial(
+    coreHex: number,
+    rimHex: number,
+    spinSign: number,
+): THREE.ShaderMaterial {
+    const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uCoreColor: { value: new THREE.Color(coreHex) },
+            uRimColor: { value: new THREE.Color(rimHex) },
+            uSpinSign: { value: spinSign },
+            uTime: { value: 0 },
+            uFade: { value: 1.0 },
+        },
+        vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying vec3 vLocalPos;
+            void main() {
+                vLocalPos = position;
+                vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                vNormalW = normalize(mat3(modelMatrix) * normal);
+                vViewDir = normalize(cameraPosition - worldPos.xyz);
+                gl_Position = projectionMatrix * viewMatrix * worldPos;
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform vec3 uCoreColor;
+            uniform vec3 uRimColor;
+            uniform float uSpinSign;
+            uniform float uTime;
+            uniform float uFade;
+
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying vec3 vLocalPos;
+
+            void main() {
+                vec3 n = normalize(vNormalW);
+                vec3 v = normalize(vViewDir);
+                float ndv = clamp(dot(n, v), 0.0, 1.0);
+
+                // Branch-cut-free 2-arm helical spinor bands rotating around Y axis
+                vec2 xz = vLocalPos.xz;
+                float r2 = dot(xz, xz) + 0.0005;
+                vec2 uDir = xz * inversesqrt(r2);
+                float c2 = uDir.x * uDir.x - uDir.y * uDir.y;
+                float s2 = 2.0 * uDir.x * uDir.y;
+                float phase = uSpinSign * (vLocalPos.y * 16.0 - uTime * 7.5);
+                float helix = 0.5 + 0.5 * (c2 * cos(phase) + s2 * sin(phase));
+
+                float coreWeight = pow(ndv, 1.35);
+                vec3 col = mix(uRimColor, uCoreColor, clamp(coreWeight * 0.76 + helix * 0.32, 0.0, 1.0));
+                // Highlight in the particle's own saturated hue rather than white so R, G, B stay jewel-rich under ACES tone mapping!
+                col += uCoreColor * (pow(ndv, 2.8) * 0.28) + vec3(0.98) * (pow(ndv, 6.0) * 0.12);
+                col = min(col, vec3(0.95));
+
+                // Soft feathered wave-packet envelope so virtual excitations read as condensed field energy, not hard plastic balls
+                float envelope = smoothstep(0.02, 0.56, ndv) * (0.78 + 0.22 * helix);
+                gl_FragColor = vec4(col, clamp(envelope * uFade, 0.0, 0.94));
+            }
+        `,
+    });
+    mat.userData.keepDepthWriteOff = true;
+    return mat;
+}
+
+/**
+ * Self-dissipating 3D phase-annihilation pulse shader: reads each mesh's current expansion scale from modelMatrix
+ * so newly-collided bursts ignite crisply and dissolve smoothly to alpha = 0 as they expand (zero lingering soap bubbles!).
+ */
+function createAnnihilationPulseMaterial(): THREE.ShaderMaterial {
+    const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uFade: { value: 1.0 },
+        },
+        vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying float vLife;
+            void main() {
+                float sx = length(vec3(modelMatrix[0][0], modelMatrix[0][1], modelMatrix[0][2]));
+                vLife = clamp((sx - 0.32) / 1.45, 0.0, 1.0);
+                vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                vNormalW = normalize(mat3(modelMatrix) * normal);
+                vViewDir = normalize(cameraPosition - worldPos.xyz);
+                gl_Position = projectionMatrix * viewMatrix * worldPos;
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform float uFade;
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying float vLife;
+            void main() {
+                float ndv = clamp(dot(normalize(vNormalW), normalize(vViewDir)), 0.0, 1.0);
+                float fresnel = pow(1.0 - ndv, 2.3);
+                float coreBurst = pow(ndv, 2.2) * (1.0 - smoothstep(0.0, 0.42, vLife));
+                float fadeOut = pow(1.0 - vLife, 1.85);
+                vec3 col = mix(vec3(0.58, 0.90, 1.0), vec3(0.99, 0.98, 0.94), clamp(coreBurst + 0.35 * (1.0 - vLife), 0.0, 1.0));
+                float alpha = (fresnel * 0.62 + coreBurst * 0.58) * fadeOut * uFade;
+                gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+            }
+        `,
+    });
+    mat.userData.keepDepthWriteOff = true;
+    return mat;
+}
+
+/**
+ * Seamless 360-degree distant quantum horizon atmosphere + GPU-animated Heisenberg zero-point twinkling micro-sparks.
+ */
+function createQuantumHorizonAtmosphere(isSoftwareRenderer = false): {
+    veilMesh: THREE.Mesh;
+    foamPoints: THREE.Points;
+    foamMat: THREE.ShaderMaterial;
+} {
+    const veilGeom = new THREE.CylinderGeometry(112, 112, 8.4, 64, 1, true);
+    const veilMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.BackSide,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uFade: { value: 1.0 },
+        },
+        vertexShader: /* glsl */ `
+            varying float vY;
+            void main() {
+                vY = position.y;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform float uFade;
+            varying float vY;
+            void main() {
+                float band = exp(-pow(vY * 0.52, 2.0));
+                float t = clamp((vY + 2.2) / 4.4, 0.0, 1.0);
+                vec3 botGlow = vec3(0.06, 0.28, 0.52);
+                vec3 midGlow = vec3(0.11, 0.16, 0.34);
+                vec3 topGlow = vec3(0.28, 0.18, 0.46);
+                vec3 col = t < 0.5 ? mix(botGlow, midGlow, t * 2.0) : mix(midGlow, topGlow, (t - 0.5) * 2.0);
+                gl_FragColor = vec4(col, band * 0.13 * uFade);
+            }
+        `,
+    });
+    veilMat.userData.keepDepthWriteOff = true;
+    const veilMesh = new THREE.Mesh(veilGeom, veilMat);
+
+    const sparkCount = isSoftwareRenderer ? 320 : 1600;
+    const rand = mulberry32(91919);
+    const pos = new Float32Array(sparkCount * 3);
+    const meta = new Float32Array(sparkCount * 3); // x=phase, y=speed, z=size
+    const col = new Float32Array(sparkCount * 3);
+
+    const palette = [
+        new THREE.Color(0x8ae8ff), // EM white-cyan
+        new THREE.Color(0xffcf70), // Photon gold
+        new THREE.Color(0xff5e8e), // Red color fluctuation
+        new THREE.Color(0x46eba8), // Green color fluctuation
+        new THREE.Color(0x58b4ff), // Blue color fluctuation
+    ];
+
+    for (let i = 0; i < sparkCount; i++) {
+        const ang = rand() * Math.PI * 2;
+        const r = 2.2 + Math.pow(rand(), 0.72) * 58.0;
+        pos[i * 3] = Math.cos(ang) * r;
+        pos[i * 3 + 1] = (rand() - 0.5) * 2.95;
+        pos[i * 3 + 2] = Math.sin(ang) * r;
+
+        meta[i * 3] = rand() * Math.PI * 2;
+        meta[i * 3 + 1] = 1.6 + rand() * 2.8;
+        meta[i * 3 + 2] = 0.8 + rand() * 1.4;
+
+        const c = palette[i % palette.length];
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+    }
+
+    const foamGeom = new THREE.BufferGeometry();
+    foamGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    foamGeom.setAttribute('aMeta', new THREE.BufferAttribute(meta, 3));
+    foamGeom.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+
+    const foamMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uTime: { value: 0 },
+            uFade: { value: 1.0 },
+            uPixelRatio: { value: isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2) },
+        },
+        vertexShader: /* glsl */ `
+            attribute vec3 aMeta;
+            attribute vec3 aColor;
+            uniform float uTime;
+            uniform float uPixelRatio;
+            varying vec3 vColor;
+            varying float vTwinkle;
+            void main() {
+                vColor = aColor;
+                float s = 0.5 + 0.5 * sin(uTime * aMeta.y + aMeta.x);
+                vTwinkle = pow(s, 6.0);
+                vec3 p = position;
+                p.y += sin(uTime * 1.4 + aMeta.x) * 0.08;
+                vec4 mv = modelViewMatrix * vec4(p, 1.0);
+                gl_PointSize = clamp((24.0 * aMeta.z * uPixelRatio) / max(3.0, -mv.z), 1.2, 5.5);
+                gl_Position = projectionMatrix * mv;
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform float uFade;
+            varying vec3 vColor;
+            varying float vTwinkle;
+            void main() {
+                vec2 d = gl_PointCoord - vec2(0.5);
+                float r2 = dot(d, d);
+                if (r2 > 0.25) discard;
+                float soft = exp(-r2 * 14.0);
+                gl_FragColor = vec4(vColor, soft * vTwinkle * 0.42 * uFade);
+            }
+        `,
+    });
+
+    const foamPoints = new THREE.Points(foamGeom, foamMat);
+    return { veilMesh, foamPoints, foamMat };
+}
+
+/**
+ * Spin-0 Isotropic Higgs Scalar Condensate (condenses across y = 0 during Stage 1 -> 2 Higgs Symmetry Breaking,
+ * giving emerging Fermion vortices rest mass so they survive instead of snapping back into the vacuum).
+ */
+function createHiggsCondensateLayer(isSoftwareRenderer = false): {
+    mesh: THREE.Mesh;
+    mat: THREE.ShaderMaterial;
+    motes: THREE.Points;
+    motesMat: THREE.ShaderMaterial;
+} {
+    const geom = new THREE.PlaneGeometry(180, 180, 1, 1);
+    geom.rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uTime: { value: 0 },
+            uFade: { value: 0.0 },
+        },
+        vertexShader: /* glsl */ `
+            varying vec2 vXZ;
+            void main() {
+                vXZ = position.xz;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uFade;
+            varying vec2 vXZ;
+
+            void main() {
+                float r2 = dot(vXZ, vXZ);
+                float r = sqrt(r2);
+                float horizon = exp(-r2 * 0.00055) * (1.0 - smoothstep(64.0, 88.0, r));
+                if (horizon * uFade < 0.002) discard;
+
+                // Isotropic Spin-0 scalar standing-wave interference (zero directional grid or vortex spin!)
+                float w1 = sin(vXZ.x * 0.72 + uTime * 0.65) * cos(vXZ.y * 0.72 - uTime * 0.58);
+                float w2 = sin((vXZ.x * 0.62 + vXZ.y * 0.62) + uTime * 0.48);
+                float w3 = cos((vXZ.x * 1.35 - vXZ.y * 1.15) - uTime * 0.72);
+                float caustic = pow(0.5 + 0.5 * (0.48 * w1 + 0.32 * w2 + 0.20 * w3), 2.2);
+
+                // Central Higgs VEV mass-condensation basin where quarks & electrons crystallize
+                float centralWell = exp(-r2 * 0.032);
+                vec3 deepAmber = vec3(0.68, 0.42, 0.12);
+                vec3 warmGold  = vec3(0.98, 0.80, 0.38);
+                vec3 col = mix(deepAmber, warmGold, clamp(caustic * 0.72 + centralWell * 0.42, 0.0, 1.0));
+
+                float alpha = (0.06 + caustic * 0.12 + centralWell * 0.11) * horizon * uFade;
+                gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.38));
+            }
+        `,
+    });
+    mat.userData.keepDepthWriteOff = true;
+    const mesh = new THREE.Mesh(geom, mat);
+
+    const moteCount = isSoftwareRenderer ? 120 : 360;
+    const rand = mulberry32(73737);
+    const pos = new Float32Array(moteCount * 3);
+    const phase = new Float32Array(moteCount);
+    for (let i = 0; i < moteCount; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = Math.pow(rand(), 0.65) * 18.0;
+        pos[i * 3] = Math.cos(ang) * rad;
+        pos[i * 3 + 1] = (rand() - 0.5) * 2.7;
+        pos[i * 3 + 2] = Math.sin(ang) * rad;
+        phase[i] = rand() * Math.PI * 2;
+    }
+    const moteGeom = new THREE.BufferGeometry();
+    moteGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    moteGeom.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    const motesMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+        uniforms: {
+            uTime: { value: 0 },
+            uFade: { value: 0.0 },
+            uPixelRatio: { value: isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, 2) },
+        },
+        vertexShader: /* glsl */ `
+            attribute float aPhase;
+            uniform float uTime;
+            uniform float uPixelRatio;
+            varying float vGlow;
+            void main() {
+                vGlow = 0.55 + 0.45 * sin(uTime * 1.8 + aPhase);
+                vec3 p = position;
+                p.y += sin(uTime * 0.75 + aPhase) * 0.10;
+                vec4 mv = modelViewMatrix * vec4(p, 1.0);
+                gl_PointSize = clamp((30.0 * uPixelRatio) / max(3.0, -mv.z), 1.5, 6.5);
+                gl_Position = projectionMatrix * mv;
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform float uFade;
+            varying float vGlow;
+            void main() {
+                vec2 d = gl_PointCoord - vec2(0.5);
+                float r2 = dot(d, d);
+                if (r2 > 0.25) discard;
+                float soft = exp(-r2 * 13.0);
+                gl_FragColor = vec4(vec3(1.0, 0.82, 0.40), soft * vGlow * 0.46 * uFade);
+            }
+        `,
+    });
+    const motes = new THREE.Points(moteGeom, motesMat);
+
+    return { mesh, mat, motes, motesMat };
 }
 
 /**
@@ -491,20 +961,25 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
     }
 
     if (rungId === 1) {
-        // 1: Quantum Fields — TWO Infinite Horizon Translucent Fields spanning >5x deep vista:
-        //    Bottom = Fermion (Matter) Field; Top = Boson (Force) Field (above camera eye-level!).
-        //    128 localized Gaussian ripples on GPUs (20 on headless CI software rasterizer) swell across 5 depth tiers
-        //    as counter-traveling excitations launch toward each other and CANCEL OUT on collision in mid-space!
-        const pairCount = isSoftwareRenderer ? 20 : FIELD_EVENT_COUNT;
+        // 1: Quantum Fields — Cinematic IMAX 4-Pillar Quantum Vacuum:
+        //    - Spin: Localized helical vortex funnels (2-arm spin-1/2 below, opposite-chirality 1-arm spin-1 above) that unwind on collision.
+        //    - SU(3) Color: Red, Green & Blue quark vortices whose overlapping triads additively intersect into neutral Singlet White!
+        //    - U(1) Electromagnetism: Colorless ice-white lepton vortices paired with radiant golden-white Photon excitations.
+        //    - Horizon Depth: 128 multi-tier pairs out to r = 78, gossamer phase-vortex tethers, and Heisenberg zero-point shimmer.
+        const pairCount = isSoftwareRenderer ? 32 : FIELD_EVENT_COUNT;
         const eventsArr = Array.from({ length: pairCount }, () => new THREE.Vector4(0, 0, 0, 1.0));
         const eventsUniform = { value: eventsArr };
 
         const Y_FIELD = 1.78;
+        const atmosphere = createQuantumHorizonAtmosphere(isSoftwareRenderer);
+        group.add(atmosphere.veilMesh, atmosphere.foamPoints);
+
         const fermionField = createInfiniteQuantumFieldMesh(
             -Y_FIELD,
             +1.0,
-            0x1668b8,
-            0x5ee6ff,
+            false,
+            0x12549c,
+            0x62e6ff,
             eventsUniform,
             pairCount,
             isSoftwareRenderer,
@@ -512,7 +987,8 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         const bosonField = createInfiniteQuantumFieldMesh(
             +Y_FIELD,
             -1.0,
-            0x6a3de8,
+            true,
+            0x5c34d6,
             0xffcf66,
             eventsUniform,
             pairCount,
@@ -521,21 +997,73 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         group.add(fermionField.mesh, bosonField.mesh);
 
         const rand = mulberry32(10101);
-        const fermionOrbMat = createBioSolidMaterial(0x62e8ff, 0x1898d8, 0.95);
-        const bosonOrbMat = createBioSolidMaterial(0xffcf66, 0xb862ff, 0.95);
-        const flashRingMat = createFresnelShellMaterial(0x9ee8ff, 2.0, 0.02, 0.72);
-        flashRingMat.userData.keepDepthWriteOff = true;
 
-        const orbGeom = new THREE.SphereGeometry(0.11, 16, 16);
-        // 3D spherical wave-interference cancellation shell (never looks like a flat edge-on bar at pitch = 0!)
+        // 4 charge channels x 2 spin chiralities — deep jewel-saturated R, G, B & Molten Photon Gold (zero pastel washout!)
+        const fermionPacketSpecs = [
+            { core: 0xff1648, rim: 0x9e0628 }, // 0: Ruby-Red Quark
+            { core: 0x0ce67c, rim: 0x047842 }, // 1: Emerald-Green Quark
+            { core: 0x1a82ff, rim: 0x08349c }, // 2: Sapphire-Blue Quark
+            { core: 0xe6fbff, rim: 0x1cb5eb }, // 3: Colorless EM Lepton (nimble electric ice-cyan)
+        ];
+        const bosonPacketSpecs = [
+            { core: 0xff9e3d, rim: 0xb83814 }, // 0: Red-coupled Gluon
+            { core: 0xffc436, rim: 0x8a7808 }, // 1: Green-coupled Gluon
+            { core: 0xc285ff, rim: 0x5c26b8 }, // 2: Blue-coupled Gluon
+            { core: 0xfff0a6, rim: 0xe69500 }, // 3: Pure Golden EM Photon
+        ];
+
+        const spinMats: THREE.ShaderMaterial[] = [];
+        const botMatsPos = fermionPacketSpecs.map((s) => {
+            const m = createSpinorWavePacketMaterial(s.core, s.rim, +1.0);
+            spinMats.push(m);
+            return m;
+        });
+        const botMatsNeg = fermionPacketSpecs.map((s) => {
+            const m = createSpinorWavePacketMaterial(s.core, s.rim, -1.0);
+            spinMats.push(m);
+            return m;
+        });
+        const topMatsPos = bosonPacketSpecs.map((s) => {
+            const m = createSpinorWavePacketMaterial(s.core, s.rim, +1.0);
+            spinMats.push(m);
+            return m;
+        });
+        const topMatsNeg = bosonPacketSpecs.map((s) => {
+            const m = createSpinorWavePacketMaterial(s.core, s.rim, -1.0);
+            spinMats.push(m);
+            return m;
+        });
+
+        const flashRingMat = createAnnihilationPulseMaterial();
+
+        const orbGeom = new THREE.SphereGeometry(0.118, 18, 18);
         const cancelRingGeom = new THREE.SphereGeometry(0.24, 18, 18);
+
+        // Choreographed RGB Singlet Triads: equilateral Red + Green + Blue waterspout vortex clusters framed cleanly
+        // in the viewport window above the story card—distinct jewel-toned R, G, B vortex horns whose overlapping base skirts
+        // and converging wave-packets fuse into pure neutral Singlet White!
+        const triadCenters: Array<{ cx: number; cz: number; tr: number; basePhase: number; speed: number }> = [
+            { cx: -0.20, cz: -3.65, tr: 0.86, basePhase: 0.18, speed: 0.27 }, // Centerpiece hero RGB->White triad!
+            { cx: 3.75, cz: -2.75, tr: 0.85, basePhase: 0.56, speed: 0.30 },  // Right foreground triad (just-collided Singlet burst!)
+            { cx: -3.85, cz: -3.15, tr: 0.86, basePhase: 0.36, speed: 0.28 }, // Left foreground triad (converging toward Singlet White!)
+            { cx: 1.15, cz: -9.40, tr: 0.96, basePhase: 0.80, speed: 0.26 },  // Center midground triad
+            { cx: -6.30, cz: -12.6, tr: 1.02, basePhase: 0.25, speed: 0.29 }, // Left midground triad
+            { cx: 6.70, cz: -15.0, tr: 1.04, basePhase: 0.50, speed: 0.31 },  // Right midground triad
+        ];
+        const triadCount = isSoftwareRenderer ? 2 : triadCenters.length;
+        const triadPairTotal = triadCount * 3;
 
         const GOLDEN_ANGLE = 2.399963229728653;
         const pairs: Array<{
             x: number;
             z: number;
+            triadCx: number;
+            triadCz: number;
+            isTriadMember: boolean;
+            isTriadLeader: boolean;
             rad: number;
-            farMix: number;
+            chargeType: number;
+            spinSign: number;
             pinchPeak: number;
             pinchWidth: number;
             ringMaxR: number;
@@ -549,59 +1077,111 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         }> = [];
 
         for (let i = 0; i < pairCount; i++) {
-            // Golden-angle spiral placement across 5 continuous radial tiers out to r = 78 (>5.8x deeper camera vista!)
-            const ang = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.28;
-            const normIdx = pairCount > 2 ? (i - 2) / (pairCount - 2) : 0;
+            let x: number;
+            let z: number;
+            let triadCx = 0;
+            let triadCz = 0;
             let rad: number;
-            if (i === 0) {
-                rad = 0.42;
-            } else if (i === 1) {
-                rad = 1.02;
-            } else if (normIdx < 0.13) {
-                // Tier 0: Foreground & near-midground (r = 1.15 .. 6.6)
-                const f = normIdx / 0.13;
-                rad = 1.15 + f * 5.2 + rand() * 0.55;
-            } else if (normIdx < 0.32) {
-                // Tier 1: Intermediate expanse ~2x back (r = 6.9 .. 19.5)
-                const f = (normIdx - 0.13) / 0.19;
-                rad = 6.9 + f * 12.0 + rand() * 0.9;
-            } else if (normIdx < 0.56) {
-                // Tier 2: Far quantum field ~3x back (r = 20.0 .. 38.0)
-                const f = (normIdx - 0.32) / 0.24;
-                rad = 20.0 + f * 17.0 + rand() * 1.2;
-            } else if (normIdx < 0.8) {
-                // Tier 3: Deep 4x+ horizon (r = 38.5 .. 57.5, camera distance D up to ~68)
-                const f = (normIdx - 0.56) / 0.24;
-                rad = 38.5 + f * 17.8 + rand() * 1.4;
+            let chargeType: number;
+            let spinSign: number;
+            let speed: number;
+            let phase: number;
+            let isTriadMember = false;
+            let isTriadLeader = false;
+
+            if (i < triadPairTotal) {
+                isTriadMember = true;
+                const tIdx = Math.floor(i / 3);
+                const cIdx = i % 3; // 0 = Red, 1 = Green, 2 = Blue!
+                isTriadLeader = cIdx === 0;
+                const tc = triadCenters[tIdx];
+                triadCx = tc.cx;
+                triadCz = tc.cz;
+                const vertAng = (cIdx / 3) * Math.PI * 2 + tIdx * 0.55;
+                x = tc.cx + Math.cos(vertAng) * tc.tr;
+                z = tc.cz + Math.sin(vertAng) * tc.tr * 0.90;
+                rad = Math.hypot(x, z);
+                chargeType = cIdx;
+                spinSign = (tIdx + cIdx) % 2 === 0 ? +1 : -1;
+                speed = tc.speed;
+                phase = (tc.basePhase + cIdx * 0.012) % 1;
             } else {
-                // Tier 4: Ultra-deep vanishing horizon ~5.5x back (r = 58.0 .. 78.0, camera distance D up to ~88!)
-                const f = (normIdx - 0.8) / 0.2;
-                rad = 58.0 + f * 18.5 + rand() * 1.6;
+                const sIdx = i - triadPairTotal;
+                const sTotal = Math.max(1, pairCount - triadPairTotal);
+                const ang = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.28;
+                const normIdx = sIdx / sTotal;
+
+                if (sIdx === 0) {
+                    // Foreground solo colorless Electromagnetic (Electron + Golden Photon) showcase pair!
+                    x = 1.75;
+                    z = -2.20;
+                    rad = Math.hypot(x, z);
+                } else if (normIdx < 0.14) {
+                    const f = normIdx / 0.14;
+                    rad = 1.45 + f * 5.4 + rand() * 0.55;
+                    x = Math.cos(ang) * rad;
+                    z = Math.sin(ang) * rad;
+                } else if (normIdx < 0.34) {
+                    const f = (normIdx - 0.14) / 0.20;
+                    rad = 7.0 + f * 12.4 + rand() * 0.9;
+                    x = Math.cos(ang) * rad;
+                    z = Math.sin(ang) * rad;
+                } else if (normIdx < 0.58) {
+                    const f = (normIdx - 0.34) / 0.24;
+                    rad = 20.0 + f * 17.5 + rand() * 1.2;
+                    x = Math.cos(ang) * rad;
+                    z = Math.sin(ang) * rad;
+                } else if (normIdx < 0.81) {
+                    const f = (normIdx - 0.58) / 0.23;
+                    rad = 38.5 + f * 18.0 + rand() * 1.4;
+                    x = Math.cos(ang) * rad;
+                    z = Math.sin(ang) * rad;
+                } else {
+                    const f = (normIdx - 0.81) / 0.19;
+                    rad = 58.0 + f * 18.5 + rand() * 1.6;
+                    x = Math.cos(ang) * rad;
+                    z = Math.sin(ang) * rad;
+                }
+                triadCx = x;
+                triadCz = z;
+
+                // ~30% Electromagnetic (type 3: White-Cyan Lepton / Pure Gold Photon), ~70% Red/Green/Blue Quark-Gluon modes
+                chargeType = sIdx === 0 || sIdx % 10 === 3 || sIdx % 10 === 7 || sIdx % 10 === 9 ? 3 : sIdx % 3;
+                spinSign = i % 2 === 0 ? +1 : -1;
+                speed = 0.27 + (i % 5) * 0.052 + rand() * 0.04;
+                phase = (sIdx === 0 ? 0.24 : i * 0.61803398875 + rand() * 0.09) % 1;
             }
 
-            const x = i === 0 ? 0.05 : i === 1 ? -0.82 : Math.cos(ang) * rad;
-            const z = i === 0 ? 0.42 : i === 1 ? -0.55 : Math.sin(ang) * rad;
             const farMix = smooth01(7.0, 72.0, rad);
+            const botMat = spinSign > 0 ? botMatsPos[chargeType] : botMatsNeg[chargeType];
+            // Opposing top virtual excitation spins with opposite chirality (-spinSign)!
+            const topMat = spinSign > 0 ? topMatsNeg[chargeType] : topMatsPos[chargeType];
 
-            const botOrb = new THREE.Mesh(orbGeom, fermionOrbMat);
-            const topOrb = new THREE.Mesh(orbGeom, bosonOrbMat);
+            const botOrb = new THREE.Mesh(orbGeom, botMat);
+            const topOrb = new THREE.Mesh(orbGeom, topMat);
             const cancelFlash = new THREE.Mesh(cancelRingGeom, flashRingMat);
             group.add(botOrb, topOrb, cancelFlash);
+
+            // Nimble colorless EM leptons are slightly smaller than heavy color-charged quark excitations
+            const massScale = chargeType === 3 ? 0.78 : 1.0;
 
             pairs.push({
                 x,
                 z,
+                triadCx,
+                triadCz,
+                isTriadMember,
+                isTriadLeader,
                 rad,
-                farMix,
-                // True physical scale perspective diminution (tiny +16% AA floor at extreme depth so distant sparks shrink naturally!)
-                pinchPeak: 0.56 + farMix * 0.12,
-                pinchWidth: 0.95 - farMix * 0.56,
+                chargeType,
+                spinSign,
+                pinchPeak: isTriadMember ? 0.92 : 0.86 + farMix * 0.14,
+                pinchWidth: isTriadMember ? 0.62 : 0.88 - farMix * 0.50,
                 ringMaxR: 3.4 + farMix * 1.25,
-                ringPeakAmp: 0.24 + farMix * 0.08,
-                orbBoost: 1.0 + farMix * 0.16,
-                speed: 0.28 + (i % 5) * 0.055 + rand() * 0.04,
-                // Low-discrepancy golden-ratio phase decorrelates distance tiers so every depth band has active flight & flashes at once!
-                phase: (i * 0.61803398875 + rand() * 0.09) % 1,
+                ringPeakAmp: 0.22 + farMix * 0.07,
+                orbBoost: (1.0 + farMix * 0.16) * massScale,
+                speed,
+                phase,
                 botOrb,
                 topOrb,
                 cancelFlash,
@@ -619,44 +1199,60 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             update(t) {
                 fermionField.mat.uniforms.uTime.value = t;
                 bosonField.mat.uniforms.uTime.value = t;
+                atmosphere.foamMat.uniforms.uTime.value = t;
+                for (let m = 0; m < spinMats.length; m++) spinMats[m].uniforms.uTime.value = t;
 
                 for (let i = 0; i < pairCount; i++) {
                     const pr = pairs[i];
                     const u = (t * pr.speed + pr.phase) % 1;
+                    const typeOffset = pr.chargeType * 10.0;
 
-                    if (u < 0.52) {
-                        // Phase A (0 .. 0.52): Smooth localized Gaussian wave swell on BOTH fields -> counter-particles travel toward y=0!
-                        const travel = u / 0.52;
-                        const pinchAmp = pr.pinchPeak * Math.sin(Math.min(1, travel * 1.45) * Math.PI);
-                        eventsArr[i].set(pr.x, pr.z, Math.max(0.001, pinchAmp), pr.pinchWidth);
+                    if (u < 0.54) {
+                        // Phase A (0 .. 0.54): Hyperbolic waterspout spin vortex stretches out of BOTH fields cradling its emerging wave-packet!
+                        const travel = u / 0.54;
+                        const pinchAmp = pr.pinchPeak * Math.sin(Math.pow(travel, 0.78) * Math.PI);
+                        const packedW = pr.spinSign * (typeOffset + pr.pinchWidth);
+                        eventsArr[i].set(pr.x, pr.z, Math.max(0.001, pinchAmp), packedW);
 
-                        const startY = Y_FIELD - pinchAmp * 0.82;
-                        const curY = startY * (1.0 - Math.pow(travel, 1.15));
+                        const hornTipY = Y_FIELD - pinchAmp * 0.94;
+                        const detachMix = Math.pow(travel, 1.22);
+                        const curY = hornTipY * (1.0 - detachMix);
 
-                        // Swell out of field wave, peak mid-flight, cancel sharply on collision at travel -> 1!
-                        const orbScale = Math.sin(travel * Math.PI) * 1.28 * pr.orbBoost;
+                        // Triad RGB wave-packets converge cleanly into ONE shared Singlet White nexus at (triadCx, 0, triadCz)!
+                        const arcIn = pr.isTriadMember ? Math.pow(travel, 1.38) * 0.94 : 0.0;
+                        const orbX = pr.x + (pr.triadCx - pr.x) * arcIn;
+                        const orbZ = pr.z + (pr.triadCz - pr.z) * arcIn;
+
+                        const orbScale = Math.sin(travel * Math.PI) * 1.22 * pr.orbBoost;
                         pr.botOrb.visible = true;
                         pr.topOrb.visible = true;
-                        pr.botOrb.position.set(pr.x, -curY, pr.z);
-                        pr.topOrb.position.set(pr.x, +curY, pr.z);
+                        pr.botOrb.position.set(orbX, -curY, orbZ);
+                        pr.topOrb.position.set(orbX, +curY, orbZ);
                         pr.botOrb.scale.setScalar(Math.max(0.01, orbScale));
                         pr.topOrb.scale.setScalar(Math.max(0.01, orbScale));
                         pr.cancelFlash.visible = false;
                     } else {
-                        // Phase B (0.52 .. 1.0): Particles mutually CANCELLED OUT! Expanding 3D destructive-interference shell + field ripple rings!
-                        const after = (u - 0.52) / 0.48;
+                        // Phase B (0.54 .. 1.0): Opposing spin vortices UNWIND & CANCEL! Self-dissipating burst + concentric field rings!
+                        const after = (u - 0.54) / 0.46;
                         const ringAmp = (1.0 - after) * pr.ringPeakAmp;
-                        eventsArr[i].set(pr.x, pr.z, -Math.max(0.001, ringAmp), after * pr.ringMaxR);
+                        const ringRad = Math.max(0.004, after * pr.ringMaxR);
+                        const packedW = pr.spinSign * (typeOffset + ringRad);
+                        eventsArr[i].set(pr.x, pr.z, -Math.max(0.001, ringAmp), packedW);
 
                         pr.botOrb.visible = false;
                         pr.topOrb.visible = false;
 
-                        if (after < 0.38) {
-                            const fProg = after / 0.38;
+                        // Triads emit ONE unified Singlet White annihilation pulse at their converged center (zero triple soap-bubble clutter!)
+                        const showBurst = after < 0.44 && (!pr.isTriadMember || pr.isTriadLeader);
+                        if (showBurst) {
+                            const fProg = after / 0.44;
                             pr.cancelFlash.visible = true;
-                            pr.cancelFlash.position.set(pr.x, 0, pr.z);
-                            const s = (0.35 + fProg * 1.55) * (1.0 - fProg * 0.35) * pr.orbBoost;
-                            pr.cancelFlash.scale.set(s * 1.25, s * 0.85, s * 1.25);
+                            const flashX = pr.isTriadMember ? pr.triadCx : pr.x;
+                            const flashZ = pr.isTriadMember ? pr.triadCz : pr.z;
+                            pr.cancelFlash.position.set(flashX, 0, flashZ);
+                            const triadScale = pr.isTriadLeader ? 1.22 : 1.0;
+                            const s = (0.30 + fProg * 1.50) * pr.orbBoost * triadScale;
+                            pr.cancelFlash.scale.set(s * 1.15, s * 0.88, s * 1.15);
                         } else {
                             pr.cancelFlash.visible = false;
                         }
@@ -667,15 +1263,16 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
     }
 
     if (rungId === 2) {
-        // 2: Quarks & Electrons — Free Fermions (solid Red/Green/Blue Quarks + cyan-white Electrons, ZERO orbital rings!)
-        //    and linear darting Golden Boson Force-Carrier Wave-Packets!
-        //    Handles incoming 1 -> 2 transition keeping the infinite fields 100% steady (no Brownian shaking on fields!).
+        // 2: Quarks & Electrons — Higgs Symmetry Breaking solidifies spinning RGB Quarks & White-Cyan Electrons!
+        //    During incoming 1 -> 2 transition (Catalyst: Higgs Symmetry Breaking), a golden Spin-0 Higgs Scalar Condensate
+        //    stiffens across y = 0 and wraps heavy quarks in golden rest-mass wakes so they survive instead of cancelling!
         const dummyEvents = { value: [new THREE.Vector4(0, 0, 0, 1.0)] };
         const steadyFermionField = createInfiniteQuantumFieldMesh(
             -1.78,
             +1.0,
-            0x1668b8,
-            0x5ee6ff,
+            false,
+            0x12549c,
+            0x62e6ff,
             dummyEvents,
             0,
             isSoftwareRenderer,
@@ -683,13 +1280,15 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         const steadyBosonField = createInfiniteQuantumFieldMesh(
             +1.78,
             -1.0,
-            0x6a3de8,
+            true,
+            0x5c34d6,
             0xffcf66,
             dummyEvents,
             0,
             isSoftwareRenderer,
         );
-        group.add(steadyFermionField.mesh, steadyBosonField.mesh);
+        const higgsLayer = createHiggsCondensateLayer(isSoftwareRenderer);
+        group.add(steadyFermionField.mesh, steadyBosonField.mesh, higgsLayer.mesh, higgsLayer.motes);
 
         const rand = mulberry32(20202);
         const qColors = [
@@ -700,21 +1299,28 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
         const qMats = qColors.map((c) => createPlasmaOrbMaterial(c.core, c.rim));
         const qGeom = new THREE.SphereGeometry(0.28, 28, 28);
 
+        // Golden Spin-0 Higgs rest-mass drag wake clinging around heavy Quarks (peaks during Higgs Symmetry Breaking!)
+        const higgsWakeMat = createFresnelShellMaterial(0xffcf66, 2.0, 0.015, 0.44);
+        higgsWakeMat.userData.keepDepthWriteOff = true;
+        const higgsWakeGeom = new THREE.SphereGeometry(0.41, 22, 22);
+
         // 18 free Quarks (6 red, 6 green, 6 blue) drifting & jittering independently (not bound yet!)
-        const quarks: Array<{ m: THREE.Mesh; spawnY: number; home: THREE.Vector3; seed: number }> = [];
+        const quarks: Array<{ m: THREE.Mesh; wake: THREE.Mesh; spawnY: number; home: THREE.Vector3; seed: number }> = [];
         for (let i = 0; i < 18; i++) {
             const m = new THREE.Mesh(qGeom, qMats[i % 3]);
+            const wake = new THREE.Mesh(higgsWakeGeom, higgsWakeMat);
             const home = new THREE.Vector3(
                 (rand() - 0.5) * 5.2,
                 (rand() - 0.5) * 2.3,
                 (rand() - 0.5) * 3.4,
             );
             m.position.copy(home);
-            group.add(m);
-            quarks.push({ m, spawnY: -1.75, home, seed: i + 1 });
+            wake.position.copy(home);
+            group.add(m, wake);
+            quarks.push({ m, wake, spawnY: -1.75, home, seed: i + 1 });
         }
 
-        // 12 free Electrons (smaller cyan-white fermions jittering rapidly, NO Bohr rings!)
+        // 12 free Electrons (smaller colorless white-cyan EM fermions jittering rapidly, NO Bohr rings!)
         const eGeom = new THREE.SphereGeometry(0.115, 16, 16);
         const eMat = createBioSolidMaterial(0xe8f9ff, 0x4cc9ff, 1.05);
         const electrons: Array<{ m: THREE.Mesh; home: THREE.Vector3; seed: number }> = [];
@@ -730,7 +1336,7 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
             electrons.push({ m, home, seed: 100 + i });
         }
 
-        // 16 Boson Force-Carrier Wave-Packets (golden/amber glowing pulses darting linearly between fermions — NOT orbiting!)
+        // 16 Boson Force-Carrier Wave-Packets (golden/amber glowing pulses darting linearly between fermions — ZERO Higgs mass drag!)
         const bosonMat = createBioSolidMaterial(0xffd166, 0xff9900, 1.15);
         const bosonGeom = new THREE.CapsuleGeometry(0.048, 0.24, 8, 12);
         bosonGeom.rotateX(Math.PI / 2);
@@ -760,7 +1366,18 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                 steadyFermionField.mat.uniforms.uFade.value = fieldKeep;
                 steadyBosonField.mat.uniforms.uFade.value = fieldKeep;
 
+                // Spin-0 Golden Higgs Scalar Condensate stiffens across the central gap during Higgs Symmetry Breaking (0.06..0.75)
+                // and lingers softly (~28% of peak) as the permanent mass-granting vacuum medium of Stage 2!
+                higgsLayer.mat.uniforms.uTime.value = t;
+                higgsLayer.motesMat.uniforms.uTime.value = t;
+                const higgsCondense = smooth01(0.05, 0.44, assemblyMix) * (1.0 - smooth01(0.62, 0.98, assemblyMix) * 0.72) * weight;
+                higgsLayer.mat.uniforms.uFade.value = higgsCondense;
+                higgsLayer.motesMat.uniforms.uFade.value = higgsCondense;
+
                 const emerge = smooth01(0.04, 0.78, assemblyMix);
+                const wakeStrength = smooth01(0.10, 0.48, assemblyMix) * (1.0 - smooth01(0.64, 0.98, assemblyMix) * 0.62) * weight;
+                higgsWakeMat.uniforms.uFade.value = wakeStrength;
+
                 qMats.forEach((qm, idx) => {
                     qm.uniforms.uTime.value = t * 1.6 + idx * 2.0;
                     qm.uniforms.uFade.value = smooth01(0.02, 0.25, assemblyMix) * weight;
@@ -774,7 +1391,10 @@ export function buildEarlyDiorama(rungId: number, isSoftwareRenderer = false): S
                         q.spawnY + (q.home.y - q.spawnY) * emerge,
                         q.home.z,
                     ).add(tmpV);
-                    q.m.scale.setScalar(Math.max(0.01, emerge));
+                    const qs = Math.max(0.01, emerge);
+                    q.m.scale.setScalar(qs);
+                    q.wake.position.copy(q.m.position);
+                    q.wake.scale.setScalar(qs * (0.94 + 0.08 * Math.sin(t * 2.4 + q.seed)));
                 }
 
                 for (const el of electrons) {
