@@ -14,6 +14,11 @@ test('/entropy stays unlinked from public indexes and renders cleanly at every v
     const pageErrors: string[] = [];
     page.on('requestfailed', (req) => failedRequests.push(req.url()));
     page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+        if (msg.type() === 'error' && /THREE\.WebGLProgram|Shader Error/i.test(msg.text())) {
+            pageErrors.push(msg.text());
+        }
+    });
     page.on('response', (res) => {
         if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
     });
