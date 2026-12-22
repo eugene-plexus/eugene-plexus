@@ -55,6 +55,14 @@ from . import (
 )
 from ._generated.models import RuntimeSpec
 from ._http import aclose_shared
+from ._machine_transport import (
+    register_inproc_app,
+    register_local_machine_origins,
+    register_local_runtime_resolver,
+    unregister_inproc_app,
+    unregister_local_machine_origins,
+    unregister_local_runtime_resolver,
+)
 from .auth_state import AuthState
 from .client_key_registry import ClientKeyRegistry
 from .client_keys import KEYS_FILE, ClientKeyStore
@@ -204,6 +212,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
         node_identity.local_agent_url(settings.bind_host, int(settings.bind_port)),
     )
+    register_local_machine_origins(machine_trust.own_urls)
     machine_trust.load()
     app.state.machine_trust = machine_trust
     # Row 4: once this node follows a promoted root to its address, it
@@ -337,6 +346,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                 ),
             },
             standby_env=lambda: standby.spawn_env(app),
+            inproc=(settings.supervisor_mode == "inproc"),
+            listen_tcp=settings.inproc_gateway_tcp,
         )
         owns_supervisor = True
     else:
@@ -422,6 +433,26 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # `Runtime.node`, from the agent's own identity and nowhere else.
     runtime_supervisor.node_name_provider = lambda: (
         identity.record.name if identity.record.enrolled else None
+    )
+
+    # Register this agent's ASGI app and local runtime URL resolver in memory
+    # before hosted components start, so in-process components reach local
+    # `/v1/components` and `/v1/runtimes` with zero loopback TCP sockets.
+    agent_local_url = f"http://127.0.0.1:{int(settings.bind_port)}"
+    register_inproc_app(agent_local_url, app)
+
+    def _resolve_local_runtime(runtime_name: str) -> str | None:
+        spec = state.get_runtime_spec(runtime_name)
+        if spec is None:
+            return None
+        composed = runtime_supervisor.compose(spec)
+        url = str(composed.url) if composed.url else ""
+        return url.rstrip("/") if url else ""
+
+    register_local_runtime_resolver(
+        agent_local_url,
+        _resolve_local_runtime,
+        require_service_token=True,
     )
 
     # Optional apps (docs/design/apps-and-spokes.md). None in safe mode,
@@ -888,6 +919,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         # makes. Last because everything above may still be probing on
         # the way down, and closing a pool under an in-flight probe
         # turns an orderly shutdown into a traceback.
+        unregister_local_machine_origins(machine_trust.own_urls)
+        unregister_local_runtime_resolver(agent_local_url, _resolve_local_runtime)
+        unregister_inproc_app(agent_local_url, app)
         await step("the shared connections", aclose_shared())
 
 

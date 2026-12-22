@@ -1433,16 +1433,21 @@ class Supervisor:
         auth_state: AuthState | None = None,
         shared_child_env: Callable[..., dict[str, str]] | None = None,
         standby_env: Callable[[], dict[str, str]] | None = None,
+        *,
+        inproc: bool = False,
+        listen_tcp: bool = False,
     ) -> None:
         self._log = log or logging.getLogger(__name__)
         self._shared_child_env = shared_child_env
         self._standby_env = standby_env
+        self._inproc = inproc
+        self._listen_tcp = listen_tcp
         # v0.2: shared with every SupervisedProcess so each spawn can
         # issue a fresh service token, base64-encode the signing key,
         # and forward the (possibly-still-None) master key. Optional —
         # absent for tests that don't care about auth.
         self._auth_state = auth_state
-        self._processes: dict[str, SupervisedProcess] = {}
+        self._processes: dict[str, Any] = {}
         self._health_task: asyncio.Task[None] | None = None
         self._health_client: httpx.AsyncClient | None = None
         # Maps component name -> True iff /healthz reported safeMode=true.
@@ -1465,13 +1470,26 @@ class Supervisor:
             # reachability, but no SupervisedProcess.
             self._reachable[entry.name] = False
             return
-        sp = SupervisedProcess.for_component(
-            entry,
-            self._log,
-            auth_state=self._auth_state,
-            shared_child_env=self._shared_child_env,
-            standby_env=self._standby_env,
-        )
+        sp: Any
+        if self._inproc:
+            from .inproc_supervisor import InProcessComponent
+
+            sp = InProcessComponent.for_component(
+                entry,
+                self._log,
+                auth_state=self._auth_state,
+                shared_child_env=self._shared_child_env,
+                standby_env=self._standby_env,
+                listen_tcp=self._listen_tcp,
+            )
+        else:
+            sp = SupervisedProcess.for_component(
+                entry,
+                self._log,
+                auth_state=self._auth_state,
+                shared_child_env=self._shared_child_env,
+                standby_env=self._standby_env,
+            )
         self._processes[entry.name] = sp
         sp.start()
 

@@ -82,8 +82,9 @@ def _host(
 
 
 @pytest.fixture(autouse=True)
-def _undo_release_patches() -> Any:
+def _undo_release_patches(monkeypatch: pytest.MonkeyPatch) -> Any:
     yield
+    monkeypatch.undo()
     vars(SdCppAdapter.releases).pop("list_releases", None)
 
 

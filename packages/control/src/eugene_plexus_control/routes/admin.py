@@ -6,7 +6,7 @@ import asyncio
 import logging
 import os
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from .._generated.models import RestartResult
 from ..dependencies import require_operator
@@ -24,7 +24,7 @@ _EXIT_DELAY_MS = 500
     status_code=202,
     dependencies=[Depends(require_operator)],
 )
-async def restart() -> RestartResult:
+async def restart(request: Request) -> RestartResult:
     """Restarting the control root is safe by construction.
 
     Every acknowledged mutation is already durable in the log, and the
@@ -41,8 +41,10 @@ async def restart() -> RestartResult:
     log = logging.getLogger(__name__)
     log.warning("restart requested via /v1/admin/restart; exiting in %dms", _EXIT_DELAY_MS)
 
+    exit_hook = getattr(request.app.state, "request_exit", None)
+    action = exit_hook if callable(exit_hook) else (lambda: os._exit(0))
     loop = asyncio.get_event_loop()
-    loop.call_later(_EXIT_DELAY_MS / 1000.0, lambda: os._exit(0))
+    loop.call_later(_EXIT_DELAY_MS / 1000.0, action)
 
     return RestartResult(
         scheduled=True,

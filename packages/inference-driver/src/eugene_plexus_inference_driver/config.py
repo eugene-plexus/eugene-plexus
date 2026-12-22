@@ -389,9 +389,9 @@ MANAGED_BY = (
 )
 
 
-def managed_keys() -> frozenset[str]:
-    raw = os.environ.get(MANAGED_KEYS_ENV, "")
-    return frozenset(k.strip() for k in raw.split(",") if k.strip())
+def managed_keys(raw: str | None = None) -> frozenset[str]:
+    source = os.environ.get(MANAGED_KEYS_ENV, "") if raw is None else raw
+    return frozenset(k.strip() for k in source.split(",") if k.strip())
 
 
 def _unset_facts(key: str, values: dict[str, Any]) -> dict[str, Any]:
@@ -609,7 +609,13 @@ class ConfigStore:
     and `from_config` produces a clear "no API key" error.
     """
 
-    def __init__(self, path: Path, *, master_key: bytes | None = None) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        master_key: bytes | None = None,
+        managed: frozenset[str] | None = None,
+    ) -> None:
         self._path = path
         self._lock = threading.Lock()
         self._values: dict[str, Any] = _defaults()
@@ -617,6 +623,11 @@ class ConfigStore:
         # loaded; a field is pending while its saved value differs.
         self._started: dict[str, Any] = dict(self._values)
         self._master_key = master_key
+        self._managed = managed
+
+    @property
+    def managed_keys(self) -> frozenset[str]:
+        return self._managed if self._managed is not None else managed_keys()
 
     def load(self, *, use_secrets: bool = True) -> None:
         """Load from the configured file, creating it with defaults if absent.
@@ -707,7 +718,7 @@ class ConfigStore:
                     rejected.append(ConfigFieldError(key=key, message=err))
                     continue
 
-                if key in managed_keys():
+                if key in self.managed_keys:
                     rejected.append(ConfigFieldError(key=key, message=MANAGED_BY))
                     continue
 

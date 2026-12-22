@@ -73,12 +73,9 @@ def test_plan_latest_looks_back_about_a_day(monkeypatch: pytest.MonkeyPatch) -> 
     releases.append(_build(newest - day + 1, with_cpu=True))
     adapter = LlamaCppAdapter()
     monkeypatch.setattr(adapter.releases, "list_releases", lambda force=False: releases)
-    try:
-        plan = adapter.plan_latest(
-            HostAccelerator(os=Os.windows, arch=Arch.x64, accelerator=Accelerator.none)
-        )
-    finally:
-        vars(adapter.releases).pop("list_releases", None)
+    plan = adapter.plan_latest(
+        HostAccelerator(os=Os.windows, arch=Arch.x64, accelerator=Accelerator.none)
+    )
     assert isinstance(plan, AcquisitionPlan), getattr(plan, "reason", "")
     assert plan.version == f"b{newest - day + 1}"
 

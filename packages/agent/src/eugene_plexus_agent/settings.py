@@ -9,7 +9,7 @@ state file, which interface to bind, and the safe-mode escape hatch.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, PrivateAttr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -63,6 +63,19 @@ class Settings(BaseSettings):
     the named pipe `\\\\.\\pipe\\eugene-plexus-agent-<port>` (row 35,
     `tray_pipe`). `build_server` turns it on, as it does the machine port; an
     app built in a test or a harness holds no pipe unless it asks."""
+
+    supervisor_mode: Literal["inproc", "subprocess"] = "inproc"
+    """How control-plane Python components (`control`, `gateway`, `library`,
+    `store`, `inference-driver`, `tool-driver`) are hosted on this machine.
+    `inproc` (default) runs them in-process via ASGI on the shared event loop
+    with zero child processes; `subprocess` spawns a separate `python -m`
+    child process per component."""
+
+    inproc_gateway_tcp: bool = False
+    """When `supervisor_mode == 'inproc'`, whether the in-process gateway also
+    opens its external TCP listener (`:8080`, or behind `GatewayDoor`).
+    `build_server` enables this automatically; unit tests building `create_app`
+    directly leave it off so no TCP sockets are bound."""
 
     safe_mode: bool = False
     """If true, skip loading the persistent state file at startup and run on

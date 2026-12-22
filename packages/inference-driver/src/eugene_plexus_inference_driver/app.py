@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, Request
 
 from . import __version__
 from .auth_state import load_auth_state
-from .config import ConfigStore
+from .config import ConfigStore, managed_keys
 from .dependencies import require_authorized, require_operator
 from .engines.base import BackendEngine
 from .providers import get_provider
@@ -153,7 +153,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             master_key_b64=settings.master_key,
         )
 
-    store = ConfigStore(settings.config_file, master_key=app.state.auth_state.master_key)
+    managed_override = (
+        managed_keys(settings.managed_keys)
+        if "managed_keys" in settings.model_fields_set
+        else None
+    )
+    store = ConfigStore(
+        settings.config_file,
+        master_key=app.state.auth_state.master_key,
+        managed=managed_override,
+    )
     if settings.safe_mode:
         # Safe mode: skip the on-disk config entirely, leaving the store
         # populated with built-in defaults. PATCH /v1/config still writes

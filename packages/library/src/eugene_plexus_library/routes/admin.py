@@ -6,7 +6,7 @@ import asyncio
 import logging
 import os
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from .._generated.models import RestartResult
 
@@ -18,15 +18,17 @@ _EXIT_DELAY_MS = 500
 
 
 @router.post("/v1/admin/restart", response_model=RestartResult, status_code=202)
-async def restart() -> RestartResult:
+async def restart(request: Request) -> RestartResult:
     """A scan in flight is abandoned. Its findings so far are already
     persisted, and the next scan is incremental over them, so the cost
     of restarting mid-walk is the files it hadn't reached yet."""
     log = logging.getLogger(__name__)
     log.warning("restart requested via /v1/admin/restart; exiting in %dms", _EXIT_DELAY_MS)
 
+    exit_hook = getattr(request.app.state, "request_exit", None)
+    action = exit_hook if callable(exit_hook) else (lambda: os._exit(0))
     loop = asyncio.get_event_loop()
-    loop.call_later(_EXIT_DELAY_MS / 1000.0, lambda: os._exit(0))
+    loop.call_later(_EXIT_DELAY_MS / 1000.0, action)
 
     return RestartResult(
         scheduled=True,

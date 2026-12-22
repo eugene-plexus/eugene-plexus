@@ -143,9 +143,11 @@ def install_console_capture(
     # Dedicated logger — not propagated to root, so unrelated library
     # calls don't accidentally leak into the file copy, and the file
     # copy doesn't double-echo to anything attached to root.
+    import logging.handlers as _lh
+
     capture = logging.getLogger("eugene_plexus_agent._console_capture")
     capture.propagate = False
-    if any(isinstance(h, RotatingFileHandler) for h in capture.handlers):
+    if any(isinstance(h, _lh.RotatingFileHandler) for h in capture.handlers):
         return log_path
     capture.setLevel(logging.INFO)
     try:
