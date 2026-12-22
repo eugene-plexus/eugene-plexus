@@ -21,7 +21,7 @@ jobs:
           enable-cache: true
 
       - name: Install Python workspace
-        run: uv sync --locked --dev
+        run: uv sync --locked --dev --all-extras
 
       - name: Run library, agent, and unified daemon tests on macOS
         run: |
