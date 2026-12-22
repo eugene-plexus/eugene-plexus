@@ -27,8 +27,10 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "packages/gateway",
         "tests/integration",
     ),
-    "agent-and-workbench": (
+    "workbench": (
         "packages/workbench",
+    ),
+    "agent": (
         "packages/agent",
     ),
 }

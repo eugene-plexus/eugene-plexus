@@ -99,7 +99,8 @@ jobs:
         group:
           - control-and-library
           - gateway-and-drivers
-          - agent-and-workbench
+          - workbench
+          - agent
     steps:
       - uses: actions/checkout@v6
 
