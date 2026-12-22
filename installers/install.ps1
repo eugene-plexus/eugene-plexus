@@ -78,12 +78,12 @@
   a `main` archive succeeds and produces a package with no UI in it.
 
 .EXAMPLE
-  irm https://raw.githubusercontent.com/eugene-plexus/specs/main/scripts/install.ps1 | iex
+  irm https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/install.ps1 | iex
 
 .EXAMPLE
   # Audited install (verify against a release's SHA256SUMS before running):
-  Invoke-WebRequest -Uri https://github.com/eugene-plexus/specs/releases/download/<tag>/install.ps1 -OutFile install.ps1
-  Invoke-WebRequest -Uri https://github.com/eugene-plexus/specs/releases/download/<tag>/SHA256SUMS -OutFile SHA256SUMS
+  Invoke-WebRequest -Uri https://github.com/eugene-plexus/eugene-plexus/releases/download/<tag>/install.ps1 -OutFile install.ps1
+  Invoke-WebRequest -Uri https://github.com/eugene-plexus/eugene-plexus/releases/download/<tag>/SHA256SUMS -OutFile SHA256SUMS
   (Get-FileHash .\install.ps1 -Algorithm SHA256).Hash # compare against SHA256SUMS
   .\install.ps1
 
@@ -126,7 +126,9 @@ param(
     # J30: answer the join's question about commands ahead (J9).
     [switch]$SiteCommands,
     [switch]$SiteNoCommands,
-    [switch]$Update
+    [switch]$Update,
+    [string]$Wheelhouse,
+    [switch]$UsePyPI
 )
 
 $ErrorActionPreference = "Stop"
@@ -3390,16 +3392,37 @@ websockets==17.2 \
 # END GENERATED DEPENDENCIES
 Invoke-Native $UvExe @("pip", "install", "-q", "--python", $PyBin, "--require-hashes", "--only-binary", ":all:", "-r", (Join-Path $Prefix "release-requirements.lock")) "locked dependency install failed"
 Say "installing Eugene Plexus"
-$specs = foreach ($repo in $DIST.Keys) {
-    # Both extras resolve to the same `pywin32`, so naming both costs
-    # nothing and the names stay meaningful: `service` is how the
-    # install comes back after a reboot, `tray` is how a person turns it
-    # off to play a game. `-NoTray` skips the task, not the dependency --
-    # a person who changes their mind should not need a reinstall.
-    $extra = if ($repo -eq "agent") { "[service,tray]" } else { "" }
-    "$($DIST[$repo])$extra @ https://github.com/eugene-plexus/$repo/archive/$($PIN[$repo]).tar.gz"
+$EpVersion = "0.7.6"
+$EffectiveWheelhouse = if ($Wheelhouse) { $Wheelhouse } else { $env:EUGENE_PLEXUS_WHEELHOUSE }
+if ($EffectiveWheelhouse) {
+    $whlPackages = @(
+        "eugene-plexus",
+        "eugene-plexus-common",
+        "eugene-plexus-agent[service,tray]",
+        "eugene-plexus-control",
+        "eugene-plexus-gateway",
+        "eugene-plexus-inference-driver",
+        "eugene-plexus-library",
+        "eugene-plexus-store",
+        "eugene-plexus-tool-driver",
+        "eugene-plexus-ui"
+    )
+    Invoke-Native $UvExe (@("pip", "install", "-q", "--python", $PyBin, "--no-deps", "--no-index", "--find-links", $EffectiveWheelhouse) + $whlPackages) "wheelhouse package install failed"
+} else {
+    $pypiPackages = @(
+        "eugene-plexus==$EpVersion",
+        "eugene-plexus-common==$EpVersion",
+        "eugene-plexus-agent[service,tray]==$EpVersion",
+        "eugene-plexus-control==$EpVersion",
+        "eugene-plexus-gateway==$EpVersion",
+        "eugene-plexus-inference-driver==$EpVersion",
+        "eugene-plexus-library==$EpVersion",
+        "eugene-plexus-store==$EpVersion",
+        "eugene-plexus-tool-driver==$EpVersion",
+        "eugene-plexus-ui==$EpVersion"
+    )
+    Invoke-Native $UvExe (@("pip", "install", "-q", "--python", $PyBin, "--no-deps", "--only-binary", ":all:") + $pypiPackages) "package install failed"
 }
-Invoke-Native $UvExe (@("pip", "install", "-q", "--python", $PyBin, "--no-deps", "--no-build-isolation") + $specs) "package install failed"
 
 Invoke-Native $UvExe @("pip", "check", "--python", $PyBin) "dependency consistency check failed"
 

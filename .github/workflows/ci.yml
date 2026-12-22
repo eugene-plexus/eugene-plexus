@@ -1,0 +1,191 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contracts-and-lint:
+    name: Contracts, Codegen, Architecture & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify DCO sign-off on PR commits
+        if: github.event_name == 'pull_request'
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"); do
+            if ! git log -1 --format=%B "$sha" | grep -q '^Signed-off-by: '; then
+              echo "::error::Commit $sha is missing a DCO Signed-off-by trailer (use git commit -s)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            packages/ui/package-lock.json
+            packages/workbench/web/package-lock.json
+            website/package-lock.json
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python workspace
+        run: uv sync --locked --dev
+
+      - name: Install UI node dependencies (for TypeScript OpenAPI codegen check)
+        run: npm --prefix packages/ui ci
+
+      - name: Validate OpenAPI 3.1 contracts
+        run: |
+          uv run python -c "
+          from pathlib import Path
+          import yaml
+          from openapi_spec_validator import validate
+
+          specs = sorted(Path('contracts/openapi').glob('*.yaml'))
+          assert specs, 'No OpenAPI specs found in contracts/openapi'
+          for spec in specs:
+              if spec.name == 'common.yaml':
+                  continue
+              doc = yaml.safe_load(spec.read_text(encoding='utf-8'))
+              validate(doc, base_uri=spec.resolve().as_uri())
+              print(f'Validated {spec}')
+          "
+
+      - name: Verify generated models & TypeScript schemas are up to date
+        run: |
+          uv run python scripts/codegen-inputs.py
+          uv run python scripts/codegen.py --check
+
+      - name: Enforce architecture layer boundaries (import-linter)
+        run: uv run lint-imports
+
+      - name: Ruff lint
+        run: uv run ruff check src tests scripts/codegen.py scripts/build_wheels.py packages/common
+
+  python-tests:
+    name: Python Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python workspace
+        run: uv sync --locked --dev
+
+      - name: Run package unit suites & unified daemon integration tests
+        shell: python
+        run: |
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          for k in list(os.environ):
+              if k.startswith("EUGENE_PLEXUS_"):
+                  os.environ.pop(k, None)
+
+          root = Path.cwd()
+          suites = [
+              root / "packages" / "store",
+              root / "packages" / "tool-driver",
+              root / "packages" / "site-host",
+              root / "packages" / "control",
+              root / "packages" / "library",
+              root / "packages" / "inference-driver",
+              root / "packages" / "gateway",
+              root / "packages" / "workbench",
+              root / "packages" / "agent",
+          ]
+          for pkg_dir in suites:
+              print(f"\n=== Running unit suite: {pkg_dir.relative_to(root)} ===", flush=True)
+              subprocess.run(
+                  [sys.executable, "-m", "pytest", "-n", "auto", "-q", "--tb=short"],
+                  cwd=pkg_dir,
+                  check=True,
+              )
+
+          print("\n=== Running unified daemon & CLI integration suite ===", flush=True)
+          subprocess.run(
+              [sys.executable, "-m", "pytest", "--import-mode=importlib", "-v", "tests/integration"],
+              cwd=root,
+              check=True,
+          )
+
+  frontend-and-wheels:
+    name: Frontends, Website & Wheel Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            packages/ui/package-lock.json
+            packages/workbench/web/package-lock.json
+            website/package-lock.json
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install frontend dependencies
+        run: |
+          npm --prefix packages/ui ci
+          npm --prefix packages/workbench/web ci
+          npm --prefix website ci
+
+      - name: Typecheck, test, and build Web Console (packages/ui)
+        run: |
+          npm --prefix packages/ui run typecheck
+          npm --prefix packages/ui run test
+          npm --prefix packages/ui run build:python
+
+      - name: Typecheck, test, and build Workbench UI (packages/workbench/web)
+        run: |
+          npm --prefix packages/workbench/web run typecheck
+          npm --prefix packages/workbench/web run test
+          npm --prefix packages/workbench/web run build
+
+      - name: Check and build Website (website/)
+        run: |
+          npm --prefix website run check
+          npm --prefix website run build
+
+      - name: Build and verify all 12 workspace wheels + SHA256SUMS
+        run: |
+          uv run python scripts/build_wheels.py --skip-frontend --stamp --checksums

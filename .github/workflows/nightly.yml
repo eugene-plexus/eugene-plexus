@@ -1,0 +1,71 @@
+name: Nightly Qualification
+
+on:
+  schedule:
+    - cron: "17 7 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-apple-silicon:
+    name: macOS Apple Silicon Suite
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python workspace
+        run: uv sync --locked --dev
+
+      - name: Run library, agent, and unified daemon tests on macOS
+        run: |
+          (cd packages/library && uv run pytest -n auto -q --tb=short)
+          (cd packages/agent && uv run pytest -n auto -q --tb=short)
+          uv run pytest --import-mode=importlib -v tests/integration
+
+  wheelhouse-installer-smoke:
+    name: Wheelhouse Installer Smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Build all wheels into dist/
+        run: uv run python scripts/build_wheels.py --stamp --checksums
+
+      - name: Verify isolated wheelhouse install (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sh installers/install.sh \
+            --prefix "$RUNNER_TEMP/ep-install" \
+            --wheelhouse "$PWD/dist" \
+            --user --no-service --no-start
+          "$RUNNER_TEMP/ep-install/venv/bin/eugene" version --json
+
+      - name: Verify isolated wheelhouse install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & .\installers\install.ps1 `
+            -Prefix "$env:RUNNER_TEMP\ep-install" `
+            -Wheelhouse "$PWD\dist" `
+            -NoService -NoStart -Isolated
+          & "$env:RUNNER_TEMP\ep-install\venv\Scripts\eugene.exe" version --json

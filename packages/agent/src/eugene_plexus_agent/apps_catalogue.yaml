@@ -19,9 +19,9 @@
     servers in Workbench's own OS account and grant folders to named people
     for approved file operations. Signs people in with Eugene:
     the owner with the passphrase, a small business with an account for each person.
-  homepage: https://github.com/eugene-plexus/workbench
-  source: https://github.com/eugene-plexus/workbench/archive/8f1b4390f68cd970d071e60d5d8a1d8ee1f08565.tar.gz
-  version: 8f1b4390f68cd970d071e60d5d8a1d8ee1f08565
+  homepage: https://github.com/eugene-plexus/eugene-plexus
+  source: pypi
+  version: 0.7.6
   package: eugene-plexus-workbench
   entry: eugene_plexus_workbench
   python: "3.12"

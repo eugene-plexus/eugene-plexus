@@ -102,7 +102,7 @@ NEW_DATE = "2026-09-28T10:00:00Z"
 
 
 def _commit_url(name: str, commit: str) -> str:
-    return f"https://api.github.com/repos/eugene-plexus/{name}/git/commits/{commit}"
+    return f"{updates.API}/git/commits/{commit}"
 
 
 def _dates(*sets: tuple[dict[str, str], str]) -> dict[str, Any]:
@@ -151,7 +151,7 @@ def _edge_web(pins: dict[str, str] = NEW, *, ref: str = SPECS_OK) -> Web:
     return Web(
         {
             updates.EDGE_MARKER: {"sha": ref, "commit": {"committer": {"date": NEW_DATE}}},
-            f"{updates.RAW}/{ref}/scripts/install.sh": _install_sh(pins),
+            f"{updates.RAW}/{ref}/installers/install.sh": _install_sh(pins),
         }
     )
 
@@ -172,7 +172,7 @@ def _releases_web() -> Web:
         }
 
     def release(tag: str, published: str, *, draft: bool = False) -> dict[str, Any]:
-        base = f"https://github.com/eugene-plexus/specs/releases/download/{tag}"
+        base = f"https://github.com/{updates.REPO}/releases/download/{tag}"
         return {
             "tag_name": tag,
             "draft": draft,
@@ -183,7 +183,7 @@ def _releases_web() -> Web:
             ],
         }
 
-    base = "https://github.com/eugene-plexus/specs/releases/download"
+    base = f"https://github.com/{updates.REPO}/releases/download"
     return Web(
         {
             RELEASES_URL: [
@@ -260,12 +260,12 @@ def test_edge_is_the_published_marker_commit() -> None:
     assert target.components == NEW
     assert target.published_at == datetime.fromisoformat(NEW_DATE.replace("Z", "+00:00"))
     assert target.installers == {
-        "install.sh": updates.Installer(f"{updates.RAW}/{SPECS_OK}/scripts/install.sh"),
-        "install.ps1": updates.Installer(f"{updates.RAW}/{SPECS_OK}/scripts/install.ps1"),
+        "install.sh": updates.Installer(f"{updates.RAW}/{SPECS_OK}/installers/install.sh"),
+        "install.ps1": updates.Installer(f"{updates.RAW}/{SPECS_OK}/installers/install.ps1"),
     }
     assert web.asked == [
         updates.EDGE_MARKER,
-        f"{updates.RAW}/{SPECS_OK}/scripts/install.sh",
+        f"{updates.RAW}/{SPECS_OK}/installers/install.sh",
     ]
 
 
@@ -304,14 +304,14 @@ def test_an_invalid_edge_marker_is_refused_without_fetching_an_installer(marker:
 
 def test_an_installer_that_pins_too_little_is_not_compared() -> None:
     web = _edge_web()
-    web.pages[f"{updates.RAW}/{SPECS_OK}/scripts/install.sh"] = "PIN_AGENT=" + "a" * 40 + "\n"
+    web.pages[f"{updates.RAW}/{SPECS_OK}/installers/install.sh"] = "PIN_AGENT=" + "a" * 40 + "\n"
     with pytest.raises(updates.CheckFailed, match="no commit for control"):
         updates.newest_edge(web)
 
 
 def test_a_failed_edge_installer_fetch_is_refused() -> None:
     web = _edge_web()
-    installer_url = f"{updates.RAW}/{SPECS_OK}/scripts/install.sh"
+    installer_url = f"{updates.RAW}/{SPECS_OK}/installers/install.sh"
     web.pages[installer_url] = OSError("installer unavailable")
     with pytest.raises(updates.CheckFailed, match="installer unavailable"):
         updates.newest_edge(web)
@@ -377,8 +377,8 @@ def test_an_older_target_is_never_newer() -> None:
 
 def test_a_mixed_install_is_not_offered_what_would_move_a_part_back() -> None:
     target = updates.Target(channel=UpdateChannel.edge, ref=SPECS_OK, components=NEW)
-    mixed = dict(SHA) | {"gateway": "7" * 40}
-    web = Web(_dates(({"gateway": "7" * 40}, "2026-09-30T00:00:00Z")))
+    mixed = dict(SHA) | {"gateway": "9" * 40}
+    web = Web(_dates(({"gateway": "9" * 40}, "2026-09-30T00:00:00Z")))
     placed = updates.place(_install(mixed), target, web)
     assert placed.ahead == ["gateway"] and "agent" in placed.behind
     assert placed.newer is False
@@ -611,8 +611,8 @@ EDGE_TARGET = updates.Target(
     specs_commit=SPECS_OK,
     components=NEW,
     installers={
-        "install.ps1": updates.Installer(f"{updates.RAW}/{SPECS_OK}/scripts/install.ps1"),
-        "install.sh": updates.Installer(f"{updates.RAW}/{SPECS_OK}/scripts/install.sh"),
+        "install.ps1": updates.Installer(f"{updates.RAW}/{SPECS_OK}/installers/install.ps1"),
+        "install.sh": updates.Installer(f"{updates.RAW}/{SPECS_OK}/installers/install.sh"),
     },
 )
 
@@ -868,7 +868,7 @@ def test_an_installer_from_before_the_tool_driver_is_still_read() -> None:
 
 def test_a_release_manifest_from_before_the_tool_driver_is_offered() -> None:
     web = _releases_web()
-    base = "https://github.com/eugene-plexus/specs/releases/download"
+    base = f"https://github.com/{updates.REPO}/releases/download"
     old = web.pages[f"{base}/v0.1.0-alpha.3/manifest.json"]
     old["components"] = dict(BEFORE_P8)
     found = updates.recent_releases(web)
@@ -897,7 +897,7 @@ def test_an_install_without_the_tool_driver_is_behind_a_target_that_pins_it() ->
 # --------------------------------------------------------------------------- #
 
 KIND = updates.NodeVersionKind
-DOWNLOADS = "https://github.com/eugene-plexus/specs/releases/download"
+DOWNLOADS = f"https://github.com/{updates.REPO}/releases/download"
 #: An Edge build that is neither release in `_releases_web`.
 EDGE = {name: f"{0xC0 + i:02x}" * 20 for i, name in enumerate(updates.COMPONENT_NAMES)}
 
