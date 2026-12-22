@@ -1,0 +1,761 @@
+openapi: 3.1.0
+info:
+  title: Eugene Plexus — app jobs
+  version: 0.1.0-draft
+  summary: What an app that runs jobs serves to its agent.
+  description: |
+    **Proposed by row 76 (`docs/design/rows/row-76.md`). Not built.**
+
+    An app is a server: it binds its port, answers `/healthz` and is
+    restarted when it exits (`agent.yaml`, `AppManifest`). A **job** is
+    work that starts, makes progress and ends: a training run, an
+    export. An app whose manifest says `jobs: true` runs its jobs as
+    processes of its own and serves these paths on its own port, the way
+    an app with `configTrio: true` serves the config trio.
+
+    **Who calls.** Only the app's agent, on loopback, with the admin
+    token the agent gave the app at this spawn
+    (`EUGENE_PLEXUS_APP_ADMIN_TOKEN`). A person, the console and an
+    operations token reach a job through the agent's
+    `/v1/apps/{id}/jobs` paths, which check who is asking, check GPU
+    admission, and then call these.
+
+    **Who restarts a job.** Nobody restarts a job because its process
+    ended. The agent asks the app to resume a job only when its state is
+    `interrupted`. The app never resumes a job by itself. See `JobState`.
+
+    The schemas here are also what the agent's own paths return, so a
+    console page for jobs needs no code for any one app.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+
+servers:
+  - url: http://127.0.0.1:{port}
+    description: The app's own port, on loopback.
+    variables:
+      port:
+        default: "8190"
+
+security:
+  - adminToken: []
+
+tags:
+  - name: jobs
+    description: The jobs this app runs.
+
+paths:
+  /v1/jobs:
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: Every job this app knows, newest first.
+      description: |
+        Running jobs and ended ones the app still keeps a record of. The
+        agent reads this when the app becomes healthy and then every few
+        seconds while a job is not ended: it is how the agent learns that
+        a job ended, and what it rebuilds its GPU claims from after its
+        own restart.
+      responses:
+        "200":
+          description: The jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+    post:
+      tags: [jobs]
+      operationId: startJob
+      summary: Start a job.
+      description: |
+        Starts the job's process and answers when it is spawned, not when
+        it has made progress. The agent has already checked admission
+        with the answer of `preflightJob` and names the GPUs the job may
+        use in `devices`; the app must not use another.
+
+        409 when the app runs its limit of jobs of this kind; the detail
+        names the job that holds the place.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobStart"
+      responses:
+        "201":
+          description: The job, in `starting`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/kinds:
+    get:
+      tags: [jobs]
+      operationId: listJobKinds
+      summary: The kinds of job this app runs, and the settings each takes.
+      description: |
+        One `ConfigSchema` per kind. The console renders the form for a
+        new job with the same editor that renders `GET /v1/config/schema`.
+      responses:
+        "200":
+          description: The kinds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobKindList"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/preflight:
+    post:
+      tags: [jobs]
+      operationId: preflightJob
+      summary: What a job would need, without starting it.
+      description: |
+        Validates the settings and says what the job would take: GPU
+        memory, disk. Starts nothing, reserves nothing and must not touch
+        a GPU: the console asks this on every change of the form.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobStart"
+      responses:
+        "200":
+          description: The needs, and every problem found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobPreflight"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/{job}:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: One job.
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/{job}/stop:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      tags: [jobs]
+      operationId: stopJob
+      summary: Stop a job at a person's request.
+      description: |
+        The job saves what it must and ends in `stopped`. It is not
+        resumed until a person asks. Answers at once with the job in
+        `stopping`; the save can take minutes.
+
+        This is the only stop that means a person chose it. A process
+        signal to the app (the agent restarting, the machine shutting
+        down) also makes the app stop its jobs and save, and those jobs
+        end in `interrupted`.
+      responses:
+        "200":
+          description: The job, in `stopping` or already ended.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/{job}/resume:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      tags: [jobs]
+      operationId: resumeJob
+      summary: Continue a job from what it last saved.
+      description: |
+        For a job whose `resumable` is true. The agent calls this for an
+        `interrupted` job after admission passes; a person may ask it for
+        a `stopped` or `failed` one. 409 when the job cannot continue,
+        naming why (nothing was saved; it finished).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobResume"
+      responses:
+        "200":
+          description: The job, in `starting`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/{job}/events:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      tags: [jobs]
+      operationId: listJobEvents
+      summary: What happened in a job, oldest first.
+      description: |
+        The job's own record: started, saved, evaluated, stopping, ended.
+        Not every step: steps are `listJobMetrics`. The console polls
+        with `after` set to the last `seq` it has.
+      parameters:
+        - name: after
+          in: query
+          description: Only events with a `seq` above this.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+      responses:
+        "200":
+          description: The events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobEventPage"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+  /v1/jobs/{job}/metrics:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      tags: [jobs]
+      operationId: listJobMetrics
+      summary: A job's numbers over its steps, thinned for a chart.
+      description: |
+        The app keeps every step's numbers itself. This answers at most
+        `maxPoints` points per series over the asked range, so a chart of
+        a million steps is one small answer. A thinned point is the mean
+        of the steps it stands for, and `step` is the last of them.
+      parameters:
+        - name: series
+          in: query
+          description: Only these series. Repeat the parameter for several. All when absent.
+          schema:
+            type: array
+            items:
+              type: string
+              maxLength: 64
+            maxItems: 16
+          style: form
+          explode: true
+        - name: fromStep
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: maxPoints
+          in: query
+          schema:
+            type: integer
+            minimum: 10
+            maximum: 2000
+            default: 500
+      responses:
+        "200":
+          description: The series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobMetrics"
+        "401":
+          $ref: "components/common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "components/common.yaml#/components/responses/Problem"
+
+components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+      description: The admin token the agent gave this app at this spawn.
+
+  parameters:
+    JobId:
+      name: job
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/JobId"
+
+  schemas:
+    JobId:
+      type: string
+      pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+      description: |
+        The app's own name for a job, unique within the app on this
+        machine and never used again for another job. It does not name
+        the machine: `(node, app, job)` is the whole address, so one
+        piece of work that later runs on several machines is several
+        jobs with a `group` in common.
+
+    JobState:
+      type: string
+      enum:
+        - starting
+        - running
+        - stopping
+        - stopped
+        - interrupted
+        - finished
+        - failed
+      description: |
+        * `starting` — its process is spawned and has not made progress.
+        * `running` — it reports progress.
+        * `stopping` — it was asked to stop and is saving.
+        * `stopped` — a person stopped it (`stopJob`). Not resumed until
+          a person asks.
+        * `interrupted` — its process ended and neither the job nor a
+          person chose that: the app was restarted, the machine shut
+          down, the agent was updated. **The only state the agent
+          resumes by itself**, after admission passes again.
+        * `finished` — it completed its work. Never started again.
+        * `failed` — it ended on its own with an error, or its process
+          died while the app kept running (a crash, an out-of-memory
+          kill), or it was resumed `Job.resumes` times without progress.
+          Never resumed without a person: a run that diverged, or that
+          crashes at the same step every time, must not loop. `endReason`
+          names the observed cause.
+
+    JobProgress:
+      type: object
+      description: How far a job is. Absent fields are unknown, never zero.
+      properties:
+        step:
+          type: integer
+          minimum: 0
+        totalSteps:
+          type: integer
+          minimum: 1
+        unit:
+          type: string
+          maxLength: 32
+          description: What a step is, for the console's words ("step", "file").
+        ratePerSecond:
+          type: number
+          minimum: 0
+          description: Steps a second, over the app's own recent window.
+        tokensPerSecond:
+          type: number
+          minimum: 0
+          description: For a job that reads tokens. The console says tok/s.
+        etaSeconds:
+          type: integer
+          minimum: 0
+        at:
+          type: string
+          format: date-time
+          description: |
+            When the job last made progress. The console says "No step
+            for 14 minutes" from this; nothing stops a job for it.
+
+    JobGpuNeed:
+      type: object
+      additionalProperties: false
+      description: |
+        What a job takes on GPUs. Exactly what admission is checked
+        against, and what the agent holds for the job while it runs.
+      required: [exclusive]
+      properties:
+        exclusive:
+          type: boolean
+          description: |
+            The job takes each of its cards whole: nothing else is
+            admitted on them while it runs. The default for training,
+            whose memory grows after its start.
+        memoryBytes:
+          type: integer
+          minimum: 1
+          description: |
+            Per card, for a job that is not exclusive. **The app must
+            enforce it** (a per-process limit), so the number admission
+            used is the number in effect.
+        deviceCount:
+          type: integer
+          minimum: 1
+          default: 1
+
+    JobDevice:
+      type: object
+      additionalProperties: false
+      description: One GPU of this machine, as the agent's admission names it.
+      required: [kind, index]
+      properties:
+        kind:
+          type: string
+          maxLength: 32
+          description: "`cuda`, `rocm`, `metal`, ... as `agent.yaml` names a card's kind."
+        index:
+          type: integer
+          minimum: 0
+        uuid:
+          type: string
+          maxLength: 128
+          description: The card's own id where it has one; the app selects by it.
+
+    JobStart:
+      type: object
+      additionalProperties: false
+      required: [kind, config]
+      properties:
+        kind:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,31}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: What a person calls it. The app makes one when absent.
+        config:
+          type: object
+          additionalProperties: true
+          description: |
+            The job's settings, keyed by the `ConfigField.key`s of its
+            kind's schema; an absent key takes its default. Kept with the
+            job and never changed after the start.
+        devices:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/JobDevice"
+          description: |
+            Set by the agent after admission, never by a caller of the
+            agent: the cards this job may use. Absent in a preflight.
+        startedBy:
+          type: string
+          maxLength: 256
+          description: Who asked, as the agent's session or token names them. Set by the agent.
+
+    JobResume:
+      type: object
+      additionalProperties: false
+      properties:
+        devices:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/JobDevice"
+          description: As `JobStart.devices`.
+        startedBy:
+          type: string
+          maxLength: 256
+
+    JobPreflightProblem:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        key:
+          type: string
+          description: The `ConfigField.key` at fault, when one is.
+        message:
+          type: string
+          minLength: 1
+          description: The observed cause and what to change.
+
+    JobPreflight:
+      type: object
+      additionalProperties: false
+      required: [ok, problems]
+      properties:
+        ok:
+          type: boolean
+          description: Whether the app would start this job. False with at least one problem.
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobPreflightProblem"
+        gpu:
+          $ref: "#/components/schemas/JobGpuNeed"
+          description: Absent for a job that uses no GPU.
+        diskBytes:
+          type: integer
+          minimum: 0
+          description: What the job will write where it keeps its output, at most.
+        diskPath:
+          type: string
+          description: Where, so the agent can say how much is free there.
+
+    JobOutput:
+      type: object
+      additionalProperties: false
+      description: Something a job made that a person may want to find.
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          maxLength: 32
+          description: "`checkpoint`, `export`, `deposit`, ... the app's own word."
+        label:
+          type: string
+          maxLength: 200
+        path:
+          type: string
+          description: Where it is on this machine, when it is a file or folder here.
+        sizeBytes:
+          type: integer
+          minimum: 0
+        step:
+          type: integer
+          minimum: 0
+        libraryModelId:
+          type: string
+          description: The Library's id, when this is in the Library (`library.yaml`, deposits).
+        at:
+          type: string
+          format: date-time
+
+    Job:
+      type: object
+      description: One job, as its app reports it now.
+      required: [id, kind, name, state, createdAt, resumable]
+      properties:
+        id:
+          $ref: "#/components/schemas/JobId"
+        kind:
+          type: string
+        name:
+          type: string
+        group:
+          type: string
+          maxLength: 64
+          description: |
+            Shared by the jobs of one piece of work on several machines.
+            Reserved: nothing sets it yet.
+        state:
+          $ref: "#/components/schemas/JobState"
+        endReason:
+          type: string
+          description: |
+            Why it ended, in words, when it is `stopped`, `interrupted`
+            or `failed`: the observed cause, never "failed". For an error
+            raised in the job, its last line; the whole of it is in the
+            events.
+        resumable:
+          type: boolean
+          description: Whether `resumeJob` can continue it from something saved.
+        resumes:
+          type: integer
+          minimum: 0
+          description: |
+            How many times it was resumed after an interruption since it
+            last made progress. At 3 the app ends it `failed`.
+        progress:
+          $ref: "#/components/schemas/JobProgress"
+        gpu:
+          $ref: "#/components/schemas/JobGpuNeed"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobDevice"
+          description: The cards it was given at its last start.
+        pids:
+          type: array
+          items:
+            type: integer
+          description: |
+            Its processes now, so the agent attributes GPU memory to it.
+            Empty when it is not running.
+        config:
+          type: object
+          additionalProperties: true
+          description: The settings it was started with, defaults filled in.
+        outputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobOutput"
+          description: The newest first; the app decides how many it lists.
+        startedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          description: Its last start or resume.
+        endedAt:
+          type: string
+          format: date-time
+
+    JobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+
+    JobKind:
+      type: object
+      additionalProperties: false
+      required: [kind, label, schema]
+      properties:
+        kind:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,31}$"
+        label:
+          type: string
+          maxLength: 80
+          description: The words on the button, as an action ("Train a model").
+        summary:
+          type: string
+          maxLength: 400
+        usesGpu:
+          type: boolean
+          default: false
+        limit:
+          type: integer
+          minimum: 1
+          description: How many of this kind the app runs at once. Absent means no limit of its own.
+        schema:
+          $ref: "components/common.yaml#/components/schemas/ConfigSchema"
+
+    JobKindList:
+      type: object
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobKind"
+
+    JobEventKind:
+      type: string
+      enum:
+        - started
+        - resumed
+        - saved
+        - evaluated
+        - output
+        - stopping
+        - stopped
+        - interrupted
+        - finished
+        - failed
+        - note
+      description: |
+        Named because an inline enum here would generate a class called
+        `Kind`. `saved` is something the job can resume from; `output` is
+        a new `JobOutput`; `note` is anything else worth a line.
+
+    JobEvent:
+      type: object
+      required: [seq, at, kind, message]
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+          description: Rising by one within a job; the cursor for `after`.
+        at:
+          type: string
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/JobEventKind"
+        message:
+          type: string
+          description: One line a person reads.
+        step:
+          type: integer
+          minimum: 0
+        detail:
+          type: string
+          maxLength: 65536
+          description: "The rest, shown on demand: a traceback, an evaluation's numbers."
+
+    JobEventPage:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobEvent"
+
+    JobMetricPoint:
+      type: object
+      additionalProperties: false
+      required: [step, value]
+      properties:
+        step:
+          type: integer
+          minimum: 0
+        value:
+          type: number
+
+    JobMetricSeries:
+      type: object
+      additionalProperties: false
+      required: [name, points]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: "The app's own name: `loss`, `eval_loss`, `learning_rate`."
+        label:
+          type: string
+          maxLength: 80
+        unit:
+          type: string
+          maxLength: 32
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobMetricPoint"
+
+    JobMetrics:
+      type: object
+      required: [series]
+      properties:
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobMetricSeries"
+        lastStep:
+          type: integer
+          minimum: 0
+          description: The newest step the app holds, thinned or not.
