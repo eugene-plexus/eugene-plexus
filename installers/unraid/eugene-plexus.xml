@@ -34,7 +34,7 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/eugene-plexus/specs/issues</Support>
+  <Support>https://github.com/eugene-plexus/eugene-plexus/issues</Support>
   <Project>https://eugeneplexus.com</Project>
   <Overview>
     A self-hosted control plane for local LLM inference. It supervises engine processes it does not own, keeps a model library on your own disk as plainly-named files, holds per-model settings, and exposes one OpenAI-compatible endpoint that load-balances and fails over across local runtimes and cloud subscriptions — with real auth, so it works over a tailnet and not just localhost.
@@ -89,8 +89,8 @@
     that would merge it is the disabled function above. A new Path or
     Variable has to be added on the container's Edit page by hand.
   -->
-  <TemplateURL>https://raw.githubusercontent.com/eugene-plexus/specs/main/unraid/eugene-plexus.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/eugene-plexus/specs/main/unraid/eugene-plexus.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/unraid/eugene-plexus.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/unraid/eugene-plexus.png</Icon>
 
   <!--
     None of these three is boilerplate.
