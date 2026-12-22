@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for reporting this. You don't need to know which part of Eugene is at fault; we'll move the issue to the right place.
 
-        **Security problem?** Please [report it privately](https://github.com/eugene-plexus/specs/security/advisories/new) instead.
+        **Security problem?** Please [report it privately](https://github.com/eugene-plexus/eugene-plexus/security/advisories/new) instead.
   - type: textarea
     id: what-happened
     attributes:
@@ -36,7 +36,7 @@ body:
     attributes:
       label: Eugene Plexus version
       description: The Nodes page shows each machine's version.
-      placeholder: v0.2.2
+      placeholder: v0.7.6
     validations:
       required: true
   - type: dropdown
