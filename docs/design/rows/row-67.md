@@ -342,8 +342,8 @@ built and run in CI on the CPU builds only.
   5120 MiB, so it covers every point; SDXL at 768 px (330 MiB to spare)
   and 1024 px (224 MiB) bind. SD 1.5 at 1024 px peaked lower (3813 MiB),
   most likely tiled decoding; not modelled, so over-counted. LoRA memory
-  was not modelled here: one LoRA of 135 MB added 3.7 GiB to the peak
-  (library#28; see section 11).
+  is not modelled: one LoRA of 135 MB added 3.7 GiB to the peak
+  (library#28).
 - **The LoRA in CI** is pbarbarant/sd-sonio
   `pytorch_lora_weights_healthy.safetensors` (MIT, 3.4 MB, made for
   stabilityai/sd-turbo, diffusers `lora_A`/`lora_B` names), pinned by
@@ -352,90 +352,3 @@ built and run in CI on the CPU builds only.
 Defaults built (calls in `docs/private/calls.md`): each Library folder a
 model root (67a-C13); ready only after one small picture (67a-C14).
 Nothing is deleted and no chat is kept anywhere new.
-
-## 11. What building found (library#28, 2026-12-12)
-
-The image fit left LoRA memory out, and one measurement said +3.7 GiB for a
-135 MB LoRA. 43 more runs on the RTX 5090 (sd.cpp `master-1206-baf0da0`, CUDA
-12, sd-server's own card memory sampled every 10 ms, 512 px, a cold start
-per point) found the cause and a better default. Call LORA-APPLY is answered
-(Troy, 2026-12-12): choice 1.
-
-- **sd-server has `--lora-apply-mode auto|immediately|at_runtime`.** `auto`
-  merges unquantized weights and applies a quantized model's LoRA at
-  runtime. For fp16 weights it is `immediately`.
-- **`immediately` (sd.cpp's default) merges the LoRA into a copy of every
-  base weight it touches, and keeps the copy until the process exits.** A
-  request with no LoRA does not free it. Each distinct stack and each weight
-  makes another copy; going back to one already made costs nothing. SD 1.5
-  with the LCM LoRA at 10 weights grew +1636 MiB each, to 15.5 GiB. The
-  extra is the bytes of the base tensors the LoRA touches, plus the file:
-  not its rank, not the picture size. SD 1.5 (diffusion model 1640 MiB):
-  whole-network LoRA +1636, attention-only +672 at any rank. SDXL-turbo
-  (4900 MiB): LCM-SDXL +4886, attention LoRAs +1452 to +1822. The first 3.7
-  GiB was two copies: the first apply and one weight change. `--max-vram`
-  caps it softly by evicting copies (re-applying takes 1 to 2 s).
-- **`at_runtime` costs about the LoRA files' size** (+130 MiB for a 135 MB
-  file, +386 for 404 MB, +376 for LCM-SDXL, +166 to +388 for a stack of
-  two), flat across weight changes. A picture with a LoRA takes 0.2 to 0.5 s
-  longer at 512 px (0.44 s to 0.6 to 0.85 s on SD 1.5, 8 steps); a picture
-  with no LoRA is not slower.
-- **Not measured:** a full card with no `--max-vram`; SDXL base; a GGUF base
-  (`auto` documents runtime application there); the `at_runtime` cost at
-  1024 px or 30 steps.
-
-What was built:
-
-- *Agent:* a curated flag `loraApplyMode` (`--lora-apply-mode`; a select:
-  "Apply per picture (less memory)" = `at_runtime`, "Merge into the weights
-  (faster, uses up to the model's size again per stack)" = `immediately`, and
-  `auto`). Unset, Eugene passes `--lora-apply-mode at_runtime`, and the
-  field's `unsetMeans` says so. The flag is reserved: a part may not take
-  its name. It is an operations flag, like the other text flags.
-- *Renamed upstream (checked in the source at `master-1233-571e42f`):* the
-  canonical names are `auto`, `merge` and `forward`. Upstream commit
-  `bdf4642` (2026-12-09, "refactor: rename LoRA apply modes to merge and
-  forward", #2559) renamed them; `str_to_lora_apply_mode` and the help text
-  still read `immediately` (merge) and `at_runtime` (forward) as *deprecated
-  aliases that will be removed in a future release* (`docs/models/lora.md`).
-  Builds before it know only the old names. The first published build with
-  it is `master-1217-e3a0da8` (1214 to 1216 were not published; 1213 lacks
-  it; the measured `master-1206-baf0da0` predates it). So the profile keeps
-  its stored values (`at_runtime`, `immediately`, `auto`), and the agent
-  spells them as the installed build does (`lora_apply_word`, from the build
-  tag: the recorded version, else the folder Eugene installed it in, because
-  `sd-server --version` of a release build prints `version unknown, commit
-  <sha>` and a runtime that names its binary by path has no version): `forward` and `merge` from build 1217, the old names before it and
-  for a build whose version is not a release tag (every build to date takes
-  them). The field's `unsetMeans` names both spellings. The new docs also
-  say `merge` "can reduce memory usage" and processes a few weights at a time
-  when the weights fill `--max-vram`; the measurements here are of the old
-  `immediately`, and a re-measure on a 1217+ build would show whether the
-  fit's merged term is now too high (it is an upper bound, so it errs safe).
-- *Fit* (`fit.compute_image`, `fit.image_lora_term`): `at_runtime` and unset
-  add the stack's file sizes. `immediately` adds the model's weights
-  (the upper bound of one merged copy) and the files, once; the note says
-  each other stack or weight a request uses makes another copy, which the
-  card limit evicts, slower and not a failure. `auto` counts a GGUF model as
-  `at_runtime` and any other as `immediately`. The term is in `overheadBytes`
-  and named in `notes`. `GET /v1/models/{id}/fit` takes `loraBytes` and
-  `loraApplyMode` (specs `library.yaml`, `ImageLoraApplyMode`).
-- *Admission found a gap:* it asked the library for sd.cpp's fit with no
-  `fitModel`, so the answer was llama.cpp's arithmetic (file size plus an
-  estimated KV cache) and the reservation, and with it `--max-vram`, came
-  from that. It now asks `fitModel=image`, with the stack's size and mode;
-  without the library it adds the same term to its file-size estimate. The
-  reason names the LoRA files and how they are counted.
-- *CI:* `row67a-sd-cpp-acceptance.py` asserts the launch line has
-  `--lora-apply-mode at_runtime` and that the engine's log says the LoRA was
-  applied at runtime (and not merged) after a request with a LoRA. CI
-  installs the newest build, and upstream renamed the modes between
-  `master-1206-baf0da0` and `master-1233-571e42f`: the log line went from
-  `apply lora at runtime` to `LoRA apply mode: forward`, `merge` replaced
-  `immediately`, and `forward` replaced `at_runtime` in the help. The first
-  CI run on `master-1233` failed on the old wording only; the check accepts
-  both wordings.
-
-Call LORA-APPLY, answered (Troy, 2026-12-12): `at_runtime` is the default. A profile that relied on
-merge speed keeps it by choosing "Merge into the weights". Nothing is deleted
-and no chat is kept anywhere new.

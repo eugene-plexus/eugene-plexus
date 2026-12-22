@@ -36,11 +36,7 @@ Checks:
 11. (67a-4) a per-request LoRA, by its absolute path in the Library folder, gives a 512x512 PNG
     through the gateway: sd-server reads it because the Library folder is one of its roots;
 12. (67a-4) a LoRA outside every Library folder, even one the Library lists, is refused by the
-    driver before sd-server is asked (the driver's words, not sd-server's "read denied");
-13. (library#28) the profile sets no LoRA apply mode, so the launch line carries
-    `--lora-apply-mode` as the build names applying at runtime (`at_runtime`, or `forward` from
-    master-1217) and the engine's log says it applied the LoRA at runtime
-    ("apply lora at runtime" in master-1206, "LoRA apply mode: forward" in master-1233).
+    driver before sd-server is asked (the driver's words, not sd-server's "read denied").
 
 The LoRA is pbarbarant/sd-sonio `pytorch_lora_weights_healthy.safetensors` (MIT, 3.4 MB, made
 for stabilityai/sd-turbo), pinned by revision and sha256. The stand-in agent answers the
@@ -232,7 +228,6 @@ class Run:
         self.supervisor = RuntimeSupervisor(get_config=self.config.get)
         self.port = free_port()
         self.binary = build.binary
-        self.build_tag = str(build.version)
         self.specs: list[Any] = []
         self.base = f"http://127.0.0.1:{self.port}"
 
@@ -529,21 +524,9 @@ async def gateway_checks(run: Run, driver: str) -> None:
             found["loraEngineLines"] = [
                 line.strip() for line in tail.splitlines() if "lora" in line.lower()
             ][-12:]
-            # library#28: the profile sets no apply mode, so Eugene starts sd-server with
-            # `at_runtime` and the engine says it applied the LoRA that way, not by merging
-            # a copy into the weights. The wording moved with upstream: master-1206 logs
-            # "apply lora at runtime" / "apply lora immediately"; master-1233 renamed the
-            # modes and logs "LoRA apply mode: forward" / "LoRA apply mode: merge", and still
-            # reads `at_runtime` and `immediately` as aliases of them.
-            engine_log = tail.lower()
-            runtime_words = ("apply lora at runtime", "lora apply mode: forward")
-            merge_words = ("apply lora immediately", "lora apply mode: merge")
-            assert any(w in engine_log for w in runtime_words), found["loraEngineLines"]
-            assert not any(w in engine_log for w in merge_words), found["loraEngineLines"]
             record["11 a request's LoRA in the Library folder gives a PNG through the gateway"] = (
                 "passed"
             )
-            record["13 an unset LoRA apply mode is at runtime"] = "passed"
 
             outside = {
                 **with_lora,
@@ -580,13 +563,6 @@ async def checks(run: Run) -> None:
     assert "--eager-load" in argv, argv
     assert "--autodl" not in argv, argv
     assert "--lora-model-dir" not in argv, argv
-    assert argv.count("--lora-apply-mode") == 1, argv
-    # The build's own name for it: `forward` from master-1217 (upstream bdf4642 renamed the
-    # modes there), `at_runtime` before. The runtime names the binary by path, so the agent
-    # reads the build from the folder Eugene installed it in.
-    number = int(run.build_tag.split("-")[1])
-    expected = "forward" if number >= 1217 else "at_runtime"
-    assert argv[argv.index("--lora-apply-mode") + 1] == expected, (run.build_tag, argv)
     roots = [argv[i + 1] for i, word in enumerate(argv) if word == "--model-dir"]
     own = Path(roots[0])
     assert own.resolve() != run.model.parent.resolve(), "--model-dir is the model's folder"
