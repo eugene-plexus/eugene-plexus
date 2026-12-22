@@ -1,0 +1,190 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eugene-plexus-agent"
+version = "0.1.0"
+description = "Per-host node agent for Eugene Plexus: component and engine supervision, runtime admission, engine acquisition, and node enrollment."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+authors = [
+    { name = "Eugene Plexus contributors" },
+]
+keywords = ["eugene-plexus", "agent", "supervisor", "fastapi", "consciousness"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "pyyaml>=6.0,<7",
+    # v0.2 security stack — agent is the install's trust root.
+    "argon2-cffi>=23.1,<24",      # passphrase hash + master-key KDF
+    "pyjwt[crypto]>=2.10,<3",             # session/service token sign + verify
+    "pynacl>=1.5,<2",             # libsodium secretbox for at-rest envelopes
+    "keyring>=25.5,<26",          # OS Credential Manager / Keychain / Secret Service
+    # The browser's pass-through to every component (routes/proxy.py).
+    # A runtime dependency since install-paths §9 step 1, not a test one:
+    # it was already here under [dev] because the test client needs it,
+    # and a proxy that streams needs `client.send(stream=True)`.
+    "httpx>=0.27,<1",
+    # Egress verifies certificates the way the OS does (`_http.py`,
+    # `egress_ssl_context`). On Windows that is the only verifier that
+    # fetches a root Windows has not downloaded yet: GitHub's chain ends at
+    # one, and on a fresh machine OpenSSL's read of the store failed it
+    # (2026-09-26).
+    "truststore>=0.10,<1",
+    # The job site's link page reads posted forms (`routes/site_link.py`).
+    # Installs had it only because the gateway and control declare it, so a
+    # bare agent venv (CI) read every form as missing (2026-10-07).
+    "python-multipart>=0.0.20,<0.1",
+    # Track engine descendants across launcher exit, with PID-reuse checks.
+    "psutil>=7.2.2,<8",
+]
+
+[project.optional-dependencies]
+# Windows autostart, installed by install.ps1 and by nothing else.
+# An extra rather than a marked dependency so a Windows *developer*
+# checkout — which starts the agent from a terminal and therefore keeps
+# the graceful stop path — does not carry a ~10 MB wheel it never
+# imports. See `winservice.py` for what it buys and what it costs.
+service = [
+    "pywin32>=306; sys_platform == 'win32'",
+]
+# The notification-area icon (R2.6). Same wheel as `service` and a
+# separate name anyway, because they are separate decisions: the service
+# is how the install comes back after a reboot, the icon is how a person
+# turns it off to play a game. An unattended box wants the first and has
+# nobody to show the second to. `install.ps1` asks for both on a desktop
+# install and for `service` alone with `-NoTray`.
+tray = [
+    "pywin32>=306; sys_platform == 'win32'",
+]
+dev = [
+    "jinja2==3.1.6",  # Offline rendering of the reviewed engine templates.
+    "pytest==8.4.2",
+    "pytest-asyncio==0.26.0",
+    "pytest-xdist==3.8.0",
+    "ruff==0.15.14",
+    "mypy==1.20.2",
+    "types-pyyaml>=6,<7",
+    "types-psutil>=7.2.2,<8",
+    "datamodel-code-generator==0.57.0",
+    # The apps tests build a real environment with the tool installs use.
+    "uv==0.12.18",
+]
+
+[project.scripts]
+eugene-plexus-agent = "eugene_plexus_agent.__main__:main"
+eugene-plexus-tray = "eugene_plexus_agent.tray:main"
+
+[project.urls]
+Homepage = "https://github.com/eugene-plexus"
+Repository = "https://github.com/eugene-plexus/agent"
+Specs = "https://github.com/eugene-plexus/specs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eugene_plexus_agent"]
+
+# -----------------------------------------------------------------------------
+# Ruff (linter + formatter)
+# -----------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "src/eugene_plexus_agent/_generated",
+]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",   # pycodestyle / pyflakes
+    "I",             # isort
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "ASYNC",         # async-correctness
+    "SIM",           # simplifications
+    "RUF",
+]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+# FastAPI dependency-injection idiom uses `Depends()` in argument
+# defaults; B008's blanket "no function calls in defaults" is wrong
+# for this pattern. Limited to the auth-dependencies file.
+"src/eugene_plexus_agent/dependencies.py" = ["B008"]
+
+# -----------------------------------------------------------------------------
+# Mypy
+# -----------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+disable_error_code = ["call-arg"]
+warn_unused_configs = true
+warn_unused_ignores = true
+warn_return_any = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+check_untyped_defs = true
+exclude = [
+    "src/eugene_plexus_agent/_generated",
+]
+
+[[tool.mypy.overrides]]
+module = "eugene_plexus_agent._generated.*"
+ignore_errors = true
+
+# pywin32 ships no stubs, and `types-pywin32` cannot be a dev dependency
+# because CI runs on Linux where the package it stubs does not exist.
+# Scoped to the four modules `winservice.py` imports so the rest of the
+# file keeps full checking.
+[[tool.mypy.overrides]]
+module = [
+    "win32serviceutil",
+    "win32service",
+    "win32event",
+    "servicemanager",
+    # ...plus the two the firewall detector reaches for.
+    "win32com.*",
+    "pythoncom",
+    # ...plus the three the tray icon's message loop needs (R2.6).
+    "win32api",
+    "win32con",
+    "win32gui",
+    # ...plus the one the install-permissions check reads ACLs with.
+    "win32security",
+    # ...plus pywin32's error type, for the app services (C1).
+    "pywintypes",
+    # ...plus the four a Job Site's starter uses: each linked person's
+    # session token, their environment, and the job their worker runs in
+    # (job-sites-own-enrollment.md §3.2).
+    "win32ts",
+    "win32job",
+    "win32process",
+    "win32profile",
+    # ...plus the three the tray's channel serves and asks over (row 35).
+    "win32pipe",
+    "win32file",
+    "winerror",
+]
+ignore_missing_imports = true
+
+# -----------------------------------------------------------------------------
+# Pytest
+# -----------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"

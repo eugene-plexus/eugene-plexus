@@ -1,0 +1,63 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.tox/
+.python-version
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# --- Local Claude state ---
+.claude/projects/
+.claude/settings.local.json
+CLAUDE.md
+
+# --- Local config / secrets ---
+config.yaml
+*.local.yaml
+.env
+.env.*
+!.env.example
+
+# --- Codegen working dirs ---
+# We commit the resulting generated code under
+# src/eugene_plexus_hemisphere_driver/_generated/, but the
+# scratch directory the codegen script downloads into is local-only.
+.codegen-cache/
+
+# --- Runtime artifacts ---
+# Console-capture log files live next to agent.yaml by default
+# (see console_logging.py). Operator-local, not source.
+logs/
+
+# Wizard/first-run generated topology + per-component configs and the
+# component databases. All operator-local install state — a fresh clone
+# regenerates them. Never source, and may hold secrets (API keys).
+/agent.yaml
+adapters.yaml
+constitution.yaml
+component-configs/
+*.db
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Row 15: the prompt cache on disk, if an agent runs with its config here.
+prompt-cache/
