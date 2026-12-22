@@ -49,7 +49,7 @@ jobs:
             packages/workbench/web/package-lock.json
             website/package-lock.json
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
@@ -103,7 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
@@ -130,7 +130,7 @@ jobs:
             packages/workbench/web/package-lock.json
             website/package-lock.json
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
