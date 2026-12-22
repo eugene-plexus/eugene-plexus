@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -40,7 +40,7 @@ jobs:
           done
           exit "$missing"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -49,12 +49,13 @@ jobs:
             packages/workbench/web/package-lock.json
             website/package-lock.json
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
+          python-version: "3.12"
 
       - name: Install Python workspace
-        run: uv sync --locked --dev --all-extras
+        run: uv sync --python 3.12 --locked --dev --all-extras
 
       - name: Install UI node dependencies (for TypeScript OpenAPI codegen check)
         run: npm --prefix packages/ui ci
@@ -85,73 +86,42 @@ jobs:
         run: uv run lint-imports
 
       - name: Ruff lint
-        run: uv run ruff check src tests scripts/codegen.py scripts/build_wheels.py packages/common
+        run: uv run ruff check src tests scripts/codegen.py scripts/build_wheels.py scripts/run_ci_tests.py packages/common
 
   python-tests:
-    name: Python Tests (${{ matrix.os }})
+    name: Python Tests (${{ matrix.os }} / ${{ matrix.group }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        group:
+          - control-and-library
+          - gateway-and-drivers
+          - agent-and-workbench
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
+          python-version: "3.12"
 
       - name: Install Python workspace
-        run: uv sync --locked --dev --all-extras
+        run: uv sync --python 3.12 --locked --dev --all-extras
 
-      - name: Run package unit suites & unified daemon integration tests
-        shell: python
-        run: |
-          import os
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          for k in list(os.environ):
-              if k.startswith("EUGENE_PLEXUS_"):
-                  os.environ.pop(k, None)
-
-          root = Path.cwd()
-          suites = [
-              root / "packages" / "store",
-              root / "packages" / "tool-driver",
-              root / "packages" / "site-host",
-              root / "packages" / "control",
-              root / "packages" / "library",
-              root / "packages" / "inference-driver",
-              root / "packages" / "gateway",
-              root / "packages" / "workbench",
-              root / "packages" / "agent",
-          ]
-          for pkg_dir in suites:
-              print(f"\n=== Running unit suite: {pkg_dir.relative_to(root)} ===", flush=True)
-              subprocess.run(
-                  [sys.executable, "-m", "pytest", "-n", "auto", "-q", "--tb=short"],
-                  cwd=pkg_dir,
-                  check=True,
-              )
-
-          print("\n=== Running unified daemon & CLI integration suite ===", flush=True)
-          subprocess.run(
-              [sys.executable, "-m", "pytest", "--import-mode=importlib", "-v", "tests/integration"],
-              cwd=root,
-              check=True,
-          )
+      - name: Run Python test shard (${{ matrix.group }})
+        run: uv run python scripts/run_ci_tests.py --group "${{ matrix.group }}"
 
   frontend-and-wheels:
     name: Frontends, Website & Wheel Verification
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -160,9 +130,10 @@ jobs:
             packages/workbench/web/package-lock.json
             website/package-lock.json
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
+          python-version: "3.12"
 
       - name: Install frontend dependencies
         run: |
