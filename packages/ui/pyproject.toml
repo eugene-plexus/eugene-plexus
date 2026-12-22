@@ -19,7 +19,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-ui"
-version = "0.1.0"
+version = "0.7.6"
 description = "Web UI for Eugene Plexus, as static assets served by the node agent."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -37,8 +37,8 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/ui"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["python/eugene_plexus_ui"]

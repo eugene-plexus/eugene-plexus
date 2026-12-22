@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-agent"
-version = "0.1.0"
+version = "0.7.6"
 description = "Per-host node agent for Eugene Plexus: component and engine supervision, runtime admission, engine acquisition, and node enrollment."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -23,6 +23,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "eugene-plexus-common>=0.7.6",
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.32,<1",
     "pydantic>=2.9,<3",
@@ -71,17 +72,17 @@ tray = [
     "pywin32>=306; sys_platform == 'win32'",
 ]
 dev = [
-    "jinja2==3.1.6",  # Offline rendering of the reviewed engine templates.
-    "pytest==8.4.2",
-    "pytest-asyncio==0.26.0",
-    "pytest-xdist==3.8.0",
-    "ruff==0.15.14",
-    "mypy==1.20.2",
+    "jinja2>=3.1.6",  # Offline rendering of the reviewed engine templates.
+    "pytest>=8.4.2",
+    "pytest-asyncio>=0.26.0",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.15.14",
+    "mypy>=1.20.2",
     "types-pyyaml>=6,<7",
     "types-psutil>=7.2.2,<8",
-    "datamodel-code-generator==0.57.0",
+    "datamodel-code-generator>=0.57.0",
     # The apps tests build a real environment with the tool installs use.
-    "uv==0.12.18",
+    "uv>=0.12.18",
 ]
 
 [project.scripts]
@@ -90,8 +91,8 @@ eugene-plexus-tray = "eugene_plexus_agent.tray:main"
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/agent"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eugene_plexus_agent"]
@@ -188,3 +189,4 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"

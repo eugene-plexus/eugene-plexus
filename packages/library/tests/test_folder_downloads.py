@@ -197,7 +197,7 @@ async def test_a_downloads_profile_is_saved_once_the_model_is_in_the_library(
         polled = manager.get(record.id)
         assert polled is not None and polled.modelId == "m1"
         saved = store.list_profiles("m1")
-        assert [(p.name, {k: v.root for k, v in (p.slots or {}).items()}) for p in saved] == [
+        assert [(p.name, dict(p.slots or {})) for p in saved] == [
             ("Parts from the Library", {"vae": str(root / "elsewhere" / "ae.safetensors")})
         ]
         assert polled.profile is None

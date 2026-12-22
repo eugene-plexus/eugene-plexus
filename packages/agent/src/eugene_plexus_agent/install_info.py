@@ -78,6 +78,16 @@ def read_component(module: str) -> tuple[InstalledComponentState, str | None]:
         # Installed before components recorded their commit.
         return InstalledComponentState.unrecorded, None
     found = _STAMP.search(text)
+    if found is None and "eugene_plexus_common._build" in text:
+        common_spec = importlib.util.find_spec("eugene_plexus_common")
+        if common_spec and common_spec.submodule_search_locations:
+            try:
+                common_text = (
+                    Path(next(iter(common_spec.submodule_search_locations))) / "_build.py"
+                ).read_text(encoding="utf-8")
+                found = _STAMP.search(common_text)
+            except OSError:
+                found = None
     value = found.group(1) if found else ""
     if _FULL_COMMIT.fullmatch(value):
         return InstalledComponentState.stamped, value

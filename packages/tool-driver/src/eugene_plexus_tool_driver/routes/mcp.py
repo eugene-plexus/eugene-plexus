@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import time
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -18,6 +20,12 @@ from ..mcp_remote import McpFailure, RemoteMcp
 from .search import problem
 
 router = APIRouter(tags=["tools"])
+
+
+def _headers(raw: Mapping[str, Any] | None) -> dict[str, str] | None:
+    if raw is None:
+        return None
+    return {k: (v.root if hasattr(v, "root") else str(v)) for k, v in raw.items()}
 
 
 def _remote(request: Request) -> RemoteMcp | None:
@@ -41,7 +49,7 @@ async def list_tools(
         tools = await remote.list_tools(
             body.serverUrl,
             reach=body.reach.value,
-            headers=body.headers,
+            headers=_headers(body.headers),
             allowed=[str(a.root) for a in body.allowedTools]
             if body.allowedTools is not None
             else None,
@@ -72,7 +80,7 @@ async def call_tool(request: Request, body: McpCallRequest) -> McpCallResponse |
         called = await remote.call(
             body.serverUrl,
             reach=body.reach.value,
-            headers=body.headers,
+            headers=_headers(body.headers),
             name=body.name,
             arguments=dict(body.arguments or {}),
         )

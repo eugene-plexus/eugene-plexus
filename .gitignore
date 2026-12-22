@@ -85,3 +85,9 @@ docs/private/
 # them once -- which is `ci-hygiene-and-devenv-mismatch` in the repo
 # that documents it.
 metrics.sqlite3*
+
+# --- Monorepo workspace local dirs ---
+.dev-install/
+.bootstrap/
+.uv-cache/
+wheels/

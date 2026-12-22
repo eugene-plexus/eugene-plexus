@@ -1,0 +1,202 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eugene-plexus"
+version = "0.7.6"
+description = "Self-hosted control plane for organized local AI inference: zero-copy model folders, hardware-fit scoring, supervised upstream engines, and unified OpenAI/Anthropic/Gemini endpoints."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+authors = [{ name = "Eugene Plexus contributors" }]
+keywords = [
+    "eugene-plexus",
+    "local-llm",
+    "inference",
+    "llama-cpp",
+    "vllm",
+    "stable-diffusion",
+    "mlx",
+    "openai-compatible",
+    "control-plane",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "eugene-plexus-common>=0.7.6",
+    "eugene-plexus-agent>=0.7.6",
+    "eugene-plexus-control>=0.7.6",
+    "eugene-plexus-gateway>=0.7.6",
+    "eugene-plexus-inference-driver>=0.7.6",
+    "eugene-plexus-library>=0.7.6",
+    "eugene-plexus-store>=0.7.6",
+    "eugene-plexus-tool-driver>=0.7.6",
+    "eugene-plexus-ui>=0.7.6",
+]
+
+[project.optional-dependencies]
+service = [
+    "pywin32>=306; sys_platform == 'win32'",
+]
+workbench = [
+    "eugene-plexus-workbench>=0.7.6",
+]
+site-host = [
+    "eugene-plexus-site-host>=0.7.6",
+]
+
+[project.scripts]
+eugene = "eugene_plexus.cli:main"
+eugene-plexus = "eugene_plexus.cli:main"
+
+[project.urls]
+Homepage = "https://eugeneplexus.com"
+Documentation = "https://eugeneplexus.com/guides/"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Issues = "https://github.com/eugene-plexus/eugene-plexus/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eugene_plexus"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2,<10",
+    "pytest-asyncio>=0.26.0,<2",
+    "pytest-xdist>=3.8.0,<4",
+    "respx>=0.21,<1",
+    "ruff>=0.15.14,<1",
+    "mypy>=1.20.2,<3",
+    "datamodel-code-generator==0.57.0",
+    "openapi-spec-validator>=0.8.5,<1",
+    "import-linter>=2.1,<3",
+    "build>=1.2.2,<2",
+    "jinja2>=3.1.6,<4",
+    "types-pyyaml>=6,<7",
+    "types-psutil>=7.2.2,<8",
+    "types-regex>=2024.11.6",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/common",
+    "packages/agent",
+    "packages/control",
+    "packages/gateway",
+    "packages/inference-driver",
+    "packages/library",
+    "packages/site-host",
+    "packages/store",
+    "packages/tool-driver",
+    "packages/ui",
+    "packages/workbench",
+]
+
+[tool.uv.sources]
+eugene-plexus-common = { workspace = true }
+eugene-plexus-agent = { workspace = true }
+eugene-plexus-control = { workspace = true }
+eugene-plexus-gateway = { workspace = true }
+eugene-plexus-inference-driver = { workspace = true }
+eugene-plexus-library = { workspace = true }
+eugene-plexus-site-host = { workspace = true }
+eugene-plexus-store = { workspace = true }
+eugene-plexus-tool-driver = { workspace = true }
+eugene-plexus-ui = { workspace = true }
+eugene-plexus-workbench = { workspace = true }
+
+# -----------------------------------------------------------------------------
+# Architectural Layer Boundaries (enforced in CI via `lint-imports`)
+# -----------------------------------------------------------------------------
+[tool.importlinter]
+root_packages = [
+    "eugene_plexus",
+    "eugene_plexus_common",
+    "eugene_plexus_agent",
+    "eugene_plexus_control",
+    "eugene_plexus_gateway",
+    "eugene_plexus_inference_driver",
+    "eugene_plexus_library",
+    "eugene_plexus_site_host",
+    "eugene_plexus_store",
+    "eugene_plexus_tool_driver",
+    "eugene_plexus_workbench",
+]
+
+[[tool.importlinter.contracts]]
+name = "Gateway never collapses into backend inference drivers or engines"
+type = "forbidden"
+source_modules = ["eugene_plexus_gateway"]
+forbidden_modules = [
+    "eugene_plexus_inference_driver",
+    "eugene_plexus_tool_driver",
+    "eugene_plexus_agent",
+    "eugene_plexus_workbench",
+]
+
+[[tool.importlinter.contracts]]
+name = "Common primitives remain leaf modules"
+type = "forbidden"
+source_modules = ["eugene_plexus_common"]
+forbidden_modules = [
+    "eugene_plexus",
+    "eugene_plexus_agent",
+    "eugene_plexus_control",
+    "eugene_plexus_gateway",
+    "eugene_plexus_inference_driver",
+    "eugene_plexus_library",
+    "eugene_plexus_site_host",
+    "eugene_plexus_store",
+    "eugene_plexus_tool_driver",
+    "eugene_plexus_workbench",
+]
+
+[[tool.importlinter.contracts]]
+name = "Workbench spoke reaches the control plane only over HTTP doors"
+type = "forbidden"
+source_modules = ["eugene_plexus_workbench"]
+forbidden_modules = [
+    "eugene_plexus_agent",
+    "eugene_plexus_control",
+    "eugene_plexus_gateway",
+    "eugene_plexus_inference_driver",
+    "eugene_plexus_library",
+    "eugene_plexus_store",
+    "eugene_plexus_tool_driver",
+]
+
+# -----------------------------------------------------------------------------
+# Ruff
+# -----------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "packages/*/src/*/_generated",
+    "packages/workbench/web",
+    "packages/ui",
+    "website",
+    "scripts/archive",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF"]
+
+# -----------------------------------------------------------------------------
+# Pytest
+# -----------------------------------------------------------------------------
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"

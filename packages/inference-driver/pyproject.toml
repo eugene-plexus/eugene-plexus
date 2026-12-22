@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-inference-driver"
-version = "0.1.0"
+version = "0.7.6"
 description = "Eugene Plexus inference-driver: a uniform HTTP surface over one model backend. One instance per backend — local engine, hosted API, or subscription CLI."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -23,6 +23,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "eugene-plexus-common>=0.7.6",
     "av>=19,<20",
     "pillow>=12.3,<13",
     "fastapi>=0.115,<1",
@@ -37,13 +38,13 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest==8.4.2",
-    "pytest-asyncio==0.26.0",
+    "pytest>=8.4.2",
+    "pytest-asyncio>=0.26.0",
     "respx>=0.21,<1",          # httpx mocking for openai_api adapter tests
-    "ruff==0.15.14",
-    "mypy==1.20.2",
+    "ruff>=0.15.14",
+    "mypy>=1.20.2",
     "types-pyyaml>=6,<7",
-    "datamodel-code-generator==0.57.0",
+    "datamodel-code-generator>=0.57.0",
 ]
 
 [project.scripts]
@@ -51,8 +52,8 @@ eugene-plexus-inference-driver = "eugene_plexus_inference_driver.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/inference-driver"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eugene_plexus_inference_driver"]
@@ -120,3 +121,4 @@ ignore_errors = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"

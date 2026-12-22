@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-tool-driver"
-version = "0.1.0"
+version = "0.7.6"
 description = "Eugene Plexus tool-driver: runs the tools the hub runs itself (web search), one instance per tool provider account."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -23,6 +23,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "eugene-plexus-common>=0.7.6",
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.32,<1",
     "pydantic>=2.9,<3",
@@ -38,12 +39,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest==8.4.2",
-    "pytest-asyncio==0.26.0",
-    "ruff==0.15.14",
-    "mypy==1.20.2",
+    "pytest>=8.4.2",
+    "pytest-asyncio>=0.26.0",
+    "ruff>=0.15.14",
+    "mypy>=1.20.2",
     "types-pyyaml>=6,<7",
-    "datamodel-code-generator==0.57.0",
+    "datamodel-code-generator>=0.57.0",
 ]
 
 [project.scripts]
@@ -51,8 +52,8 @@ eugene-plexus-tool-driver = "eugene_plexus_tool_driver.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/tool-driver"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eugene_plexus_tool_driver"]
@@ -114,3 +115,4 @@ ignore_errors = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"

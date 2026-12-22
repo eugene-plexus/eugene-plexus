@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-site-host"
-version = "0.1.0"
+version = "0.7.6"
 description = "Eugene Plexus site host: a machine's local MCP host, whose policy is final on that machine."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -23,6 +23,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "eugene-plexus-common>=0.7.6",
     # The official SDK owns MCP: the 2026-07-28 single exchange the root's
     # requests arrive in, and the handshake to local stdio servers (J6c).
     # Workbench pins the same series (C5).
@@ -46,11 +47,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest==8.4.2",
-    "pytest-asyncio==0.26.0",
-    "ruff==0.15.14",
-    "mypy==1.20.2",
-    "datamodel-code-generator==0.57.0",
+    "pytest>=8.4.2",
+    "pytest-asyncio>=0.26.0",
+    "ruff>=0.15.14",
+    "mypy>=1.20.2",
+    "datamodel-code-generator>=0.57.0",
     "httpx>=0.27,<1",
     "types-PyYAML>=6,<7",
     "types-regex>=2024.11.6",
@@ -62,8 +63,8 @@ eugene-plexus-site-worker = "eugene_plexus_site_host.worker:main"
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/site-host"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eugene_plexus_site_host"]
@@ -121,3 +122,4 @@ ignore_errors = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"
