@@ -1,0 +1,105 @@
+---
+import '@fontsource-variable/ibm-plex-sans';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import { ArrowUpRight, CodeXml } from '@lucide/astro';
+import ScreenshotViewer from '../components/ScreenshotViewer.astro';
+import '../styles/global.css';
+import publicPages from '../data/public-pages.json';
+import { markdownPath, structuredData } from '../lib/site-metadata';
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const {
+  title = 'Run LLMs locally, self-hosted and free | Eugene Plexus',
+  description = 'One self-hosted home for all your AI models. Eugene Plexus manages llama.cpp and vLLM, unifies Ollama, LM Studio, cloud keys, and coding subscriptions behind OpenAI, Anthropic Messages, and Gemini APIs, and includes Workbench for chatting with your own documents.',
+  noindex = false,
+} = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const pagePath = Astro.url.pathname.replace(/\/$/, '') || '/';
+const hasMarkdown = !noindex && publicPages.some(page => page.path === pagePath);
+const metadata = !noindex && Astro.site ? structuredData(Astro.site, canonical, title, description) : null;
+---
+
+<!doctype html>
+<html lang="en" data-theme="plexus">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#141619" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="describedby" href="/llms.txt" type="text/plain" />}
+    {hasMarkdown && <link rel="alternate" type="text/markdown" href={markdownPath(pagePath)} title="Markdown version" />}
+    {metadata && <script is:inline type="application/ld+json" set:html={JSON.stringify(metadata).replace(/</g, '\\u003c')} />}
+    <link rel="icon" type="image/svg+xml" href="/eugene-face.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Eugene Plexus" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="/" aria-label="Eugene Plexus home">
+          <img src="/eugene-transparent.svg" alt="" width="44" height="44" />
+          <span>Eugene Plexus</span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+          <a href="/features">What it does</a>
+          <a href="/workbench">Workbench</a>
+          <a href="/install">Install</a>
+          <a href="/guides">Guides</a>
+          <a href="/architecture">Architecture</a>
+          <a href="/principles">Our principles</a>
+        </nav>
+        <a class="header-github" href="https://github.com/eugene-plexus" aria-label="Eugene Plexus on GitHub" title="Eugene Plexus on GitHub">
+          <CodeXml size={19} aria-hidden="true" /><span>GitHub</span><ArrowUpRight size={15} aria-hidden="true" />
+        </a>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="container footer-main">
+        <div>
+          <a class="wordmark" href="/">
+            <img src="/eugene-transparent.svg" alt="" width="40" height="40" loading="lazy" />
+            <span>Eugene Plexus</span>
+          </a>
+          <p>Run AI models on your own machines.</p>
+        </div>
+        <nav aria-label="Footer navigation">
+          <a href="/install">Install</a>
+          <a href="/guides">Guides</a>
+          <a href="/features">What Eugene does</a>
+          <a href="/workbench">Workbench</a>
+          <a href="/job-sites">Job Sites</a>
+          <a href="/recovery">Backup and recovery</a>
+          <a href="/principles">Our principles</a>
+          <a href="/architecture">Architecture</a>
+          <a href="/first-search">The first web search</a>
+          <a href="/cache-aware-balancing">Cache-aware balancing</a>
+          <a href="https://github.com/eugene-plexus">GitHub <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="https://github.com/eugene-plexus/specs#readme">Documentation <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="https://github.com/eugene-plexus/website">Website source <ArrowUpRight size={15} aria-hidden="true" /></a>
+        </nav>
+      </div>
+      <div class="container footer-bottom">
+        <span>Open source. Apache 2.0. <a href="/licenses.txt">Asset licenses</a></span>
+        <span><a href="/llms.txt">AI / text index</a>{hasMarkdown && <> · <a href={markdownPath(pagePath)}>This page as Markdown</a></>}</span>
+        <span class="status"><span class="status-dot" aria-hidden="true"></span> In active development</span>
+      </div>
+    </footer>
+    <ScreenshotViewer />
+  </body>
+</html>

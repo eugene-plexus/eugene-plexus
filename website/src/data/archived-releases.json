@@ -1,0 +1,809 @@
+[
+  {
+    "version": "v0.7.4",
+    "specsCommit": "4fbc96159a3770b0aa1188d39cab018e49883d46",
+    "components": {
+      "agent": "16242ecc1cc2cd85222955f0eadc7b8ac2c136a8",
+      "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+      "gateway": "6bbe8aec39d84c1cf963149e26abad48b8736b0c",
+      "library": "7473e45c01e422c9b3334a8d6c7711d0fdf7ab55",
+      "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
+      "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
+      "ui": "2ae360d5e19f91aa48592265d45751b02b563438",
+      "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+    },
+    "siteHost": "884d59ccd9f95c088974c6cd703c4f88d4243e0a",
+    "files": {
+      "install.sh": {
+        "sha256": "889a3ca65740a02f52b60e7260396f7d9f5151d338166773f5a8b0b44fef64ef",
+        "size": 404066,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "db8530bb93c6fed9a67cd2012e27d027f54da891a9beab5820ef421ce770c68b",
+        "size": 290334,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4fbc96159a3770b0aa1188d39cab018e49883d46/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.7.4",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "16242ecc1cc2cd85222955f0eadc7b8ac2c136a8",
+        "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+        "gateway": "6bbe8aec39d84c1cf963149e26abad48b8736b0c",
+        "library": "7473e45c01e422c9b3334a8d6c7711d0fdf7ab55",
+        "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
+        "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
+        "ui": "2ae360d5e19f91aa48592265d45751b02b563438",
+        "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+      "vllmImages": {
+        "cuda": {
+          "version": "0.33.0",
+          "image": "vllm/vllm-openai@sha256:d825baf9ce4b1b6bfc5ecc7b79880c7e6748c65a72d697ce3d47607aafa84c6e"
+        },
+        "cuda12": {
+          "version": "0.32.0",
+          "image": "vllm/vllm-openai@sha256:bc0445dac61accbf1c3b17fbb524a71eee0b1b32f55ba45952095e3be8991c3f"
+        },
+        "rocm": {
+          "version": "0.29.0",
+          "image": "rocm/vllm@sha256:e0ea9a10b729573ea8598bdc073bda0ea382fe1037eec7c0761b6fa7f46baaf4"
+        }
+      }
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.7.3",
+    "specsCommit": "b30d424207f77f00efe4f23f9b3c00cd9ce54043",
+    "components": {
+      "agent": "8b1bf0d528a19acc0dc825f11fb83b2f3be4f8a8",
+      "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+      "gateway": "b4b63d355e53e742390610d9ef8f5f4bfc88f49c",
+      "library": "ba67016169ea812ba91f43936d856a6563236abb",
+      "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
+      "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
+      "ui": "195a8869e46979a2c7dc88e8ca1eccb8b70ad5be",
+      "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+    },
+    "siteHost": "884d59ccd9f95c088974c6cd703c4f88d4243e0a",
+    "files": {
+      "install.sh": {
+        "sha256": "6f70fdfd7a242023022d5fe1f9280e31513fe7cf1c0c6cb3d28d5eaad3f6251c",
+        "size": 404066,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/b30d424207f77f00efe4f23f9b3c00cd9ce54043/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "2f254c4b2683cd17fee69b012be60397d2b15c48b59cfb27e5dbb340daa6cb2f",
+        "size": 290334,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/b30d424207f77f00efe4f23f9b3c00cd9ce54043/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/b30d424207f77f00efe4f23f9b3c00cd9ce54043/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.7.3",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "8b1bf0d528a19acc0dc825f11fb83b2f3be4f8a8",
+        "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+        "gateway": "b4b63d355e53e742390610d9ef8f5f4bfc88f49c",
+        "library": "ba67016169ea812ba91f43936d856a6563236abb",
+        "store": "e4c51294e279eee84dd61d9a5f8ace88873e2d9b",
+        "tool-driver": "c10d4786907a0a79a60abe7880744c817fa21b58",
+        "ui": "195a8869e46979a2c7dc88e8ca1eccb8b70ad5be",
+        "inference-driver": "0ed9b899e7f4bfc268c6097b4c7b9a21aa91ef05"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+      "vllmImages": {
+        "cuda": {
+          "version": "0.33.0",
+          "image": "vllm/vllm-openai@sha256:d825baf9ce4b1b6bfc5ecc7b79880c7e6748c65a72d697ce3d47607aafa84c6e"
+        },
+        "cuda12": {
+          "version": "0.32.0",
+          "image": "vllm/vllm-openai@sha256:bc0445dac61accbf1c3b17fbb524a71eee0b1b32f55ba45952095e3be8991c3f"
+        },
+        "rocm": {
+          "version": "0.29.0",
+          "image": "rocm/vllm@sha256:e0ea9a10b729573ea8598bdc073bda0ea382fe1037eec7c0761b6fa7f46baaf4"
+        }
+      }
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.7.2",
+    "specsCommit": "4555c3ed1a74c343b0f1a532867d228487d37673",
+    "components": {
+      "agent": "d03442f3ddd2c3e0a4516f6d4439ea7c64a8c5aa",
+      "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+      "gateway": "3f7eb2c86eb326fc0e17707e37251eb45f8ceb29",
+      "library": "7fef7d36067accdddfca6af0e31f5c319d91951c",
+      "store": "fbba812ce30d39ae1da59d4df31030ad83d78c99",
+      "tool-driver": "a1c29ff8a4925e5cc5e9bc43e221e9ed81e2384e",
+      "ui": "e6c5ea1bfc05f41258a5c8029795d005aee1f6be",
+      "inference-driver": "1d8a8fe29ccbac6717e9eb5227927e3dee740c64"
+    },
+    "siteHost": "c9e1ddfcaf5d385b0052d8986f159de89628bde1",
+    "files": {
+      "install.sh": {
+        "sha256": "212354f06febaf3f9b21fd25fec322d73692f3c520779cf18d556f398ea35bc3",
+        "size": 403739,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4555c3ed1a74c343b0f1a532867d228487d37673/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "9c302c7e50cb43d2fa892bb9479a9b58ae75504b278ac2b5ca3b4b7c4235bd2a",
+        "size": 289909,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4555c3ed1a74c343b0f1a532867d228487d37673/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/4555c3ed1a74c343b0f1a532867d228487d37673/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.7.2",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "d03442f3ddd2c3e0a4516f6d4439ea7c64a8c5aa",
+        "control": "c70ab8b41abbbb2cf0efd86ccfd7b4938f642ff2",
+        "gateway": "3f7eb2c86eb326fc0e17707e37251eb45f8ceb29",
+        "library": "7fef7d36067accdddfca6af0e31f5c319d91951c",
+        "store": "fbba812ce30d39ae1da59d4df31030ad83d78c99",
+        "tool-driver": "a1c29ff8a4925e5cc5e9bc43e221e9ed81e2384e",
+        "ui": "e6c5ea1bfc05f41258a5c8029795d005aee1f6be",
+        "inference-driver": "1d8a8fe29ccbac6717e9eb5227927e3dee740c64"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+      "vllmImages": {
+        "cuda": {
+          "version": "0.33.0",
+          "image": "vllm/vllm-openai@sha256:d825baf9ce4b1b6bfc5ecc7b79880c7e6748c65a72d697ce3d47607aafa84c6e"
+        },
+        "cuda12": {
+          "version": "0.32.0",
+          "image": "vllm/vllm-openai@sha256:bc0445dac61accbf1c3b17fbb524a71eee0b1b32f55ba45952095e3be8991c3f"
+        },
+        "rocm": {
+          "version": "0.29.0",
+          "image": "rocm/vllm@sha256:e0ea9a10b729573ea8598bdc073bda0ea382fe1037eec7c0761b6fa7f46baaf4"
+        }
+      }
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.7.0",
+    "specsCommit": "1bf970fed635662556c7dc0d3ca2ecba53dbb864",
+    "components": {
+      "agent": "8203793ae8eed24a929b93b496751bdd43157db4",
+      "control": "83302e7afd8767f3a5a5a4f09096e628ebc908c9",
+      "gateway": "ac131f25fd4413dba67ec544ab16c3a7e731add9",
+      "library": "34a80aa70e6dd0f2f7b2a8937779310ae1381a74",
+      "store": "57fae66f52a0b665906f10e892568b94526574f6",
+      "tool-driver": "9298d549a3243a5b4a6a7b560f2c2f10ff8b231e",
+      "ui": "f578ae8f33bd011f2cb7259e4d92d757da2f6349",
+      "inference-driver": "8f3d321373e91c78a280aecca464a97c1baa4476"
+    },
+    "siteHost": "a7442935379284401c170cbd257bf3ccdc56f134",
+    "files": {
+      "install.sh": {
+        "sha256": "414fba52876811846dadfd5acc499e5e3f4427113c79636562c475f4e531bf5a",
+        "size": 400951,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/1bf970fed635662556c7dc0d3ca2ecba53dbb864/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "71e441cf259ab1d3902a0938dd19fead23344c59c43796edb48b829f88281dc4",
+        "size": 285681,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/1bf970fed635662556c7dc0d3ca2ecba53dbb864/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/1bf970fed635662556c7dc0d3ca2ecba53dbb864/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.7.0",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "8203793ae8eed24a929b93b496751bdd43157db4",
+        "control": "83302e7afd8767f3a5a5a4f09096e628ebc908c9",
+        "gateway": "ac131f25fd4413dba67ec544ab16c3a7e731add9",
+        "library": "34a80aa70e6dd0f2f7b2a8937779310ae1381a74",
+        "store": "57fae66f52a0b665906f10e892568b94526574f6",
+        "tool-driver": "9298d549a3243a5b4a6a7b560f2c2f10ff8b231e",
+        "ui": "f578ae8f33bd011f2cb7259e4d92d757da2f6349",
+        "inference-driver": "8f3d321373e91c78a280aecca464a97c1baa4476"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.6.0",
+    "specsCommit": "6a6b5ac3ee4d09821bc5123e0af35d83fac676f1",
+    "components": {
+      "agent": "9989b5f277ef882f95d5e1046f66fde348fa0ac6",
+      "control": "dcf086d39eac96fc62213d1eb5d4136d34b33ce7",
+      "gateway": "d5a4771574886ad0e0f3f00e80463edc06f1b5fd",
+      "library": "723ec68a82a682d05461f2402959f2cff983964d",
+      "store": "92d59cb4f703c9564b0f41203d2d36f95feb9460",
+      "tool-driver": "16a7a3a0820044427775aa86312739ba9fc1304b",
+      "ui": "a3034c1d77c3dded7228243ed7cfaafd27009312",
+      "inference-driver": "5ba5881d7117679f78a03c4e97e3bac5caf80c8c"
+    },
+    "siteHost": "a7442935379284401c170cbd257bf3ccdc56f134",
+    "files": {
+      "install.sh": {
+        "sha256": "7f49601de5ea728b84e3aa78cd0579ab9ba24ca1f02ece9646aa1fee2fec6fc1",
+        "size": 400777,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/6a6b5ac3ee4d09821bc5123e0af35d83fac676f1/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "fc5e8e7c02912b63bec769c368bd3e6c6f9010c78d76f29423b81cf6aad93307",
+        "size": 285317,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/6a6b5ac3ee4d09821bc5123e0af35d83fac676f1/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/6a6b5ac3ee4d09821bc5123e0af35d83fac676f1/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.6.0",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "9989b5f277ef882f95d5e1046f66fde348fa0ac6",
+        "control": "dcf086d39eac96fc62213d1eb5d4136d34b33ce7",
+        "gateway": "d5a4771574886ad0e0f3f00e80463edc06f1b5fd",
+        "library": "723ec68a82a682d05461f2402959f2cff983964d",
+        "store": "92d59cb4f703c9564b0f41203d2d36f95feb9460",
+        "tool-driver": "16a7a3a0820044427775aa86312739ba9fc1304b",
+        "ui": "a3034c1d77c3dded7228243ed7cfaafd27009312",
+        "inference-driver": "5ba5881d7117679f78a03c4e97e3bac5caf80c8c"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.5.0",
+    "specsCommit": "9f01d64899e49bbcd3447817d6814513b65be06d",
+    "components": {
+      "agent": "e00c4ecabe1fd78232d5b510a0b7328af304bf73",
+      "control": "c25e467304e5daaa4d7213ab74b94478fde35f24",
+      "gateway": "02b30ac0a699dbe7e8e6c65902666a0de1275132",
+      "library": "1b015632de2dddde6139719916b77128a9019869",
+      "store": "92d59cb4f703c9564b0f41203d2d36f95feb9460",
+      "tool-driver": "a9c8b03439b60d2ba24275bf9f17da02c245190e",
+      "ui": "fd7149b2df87ed70b8834b0b701c11a6d351c17e",
+      "inference-driver": "7fb4c875ef86ae65b601249818212b2934d8b506"
+    },
+    "siteHost": "a7442935379284401c170cbd257bf3ccdc56f134",
+    "files": {
+      "install.sh": {
+        "sha256": "1ce2f17f41fb94b94d293794c575f97119756d725e317b93b94e937be2b89446",
+        "size": 400514,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/9f01d64899e49bbcd3447817d6814513b65be06d/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "aa24ec24a07fa8ecb362995e56fec889b114b0b3404f36b4a769d5736a2cfb58",
+        "size": 285317,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/9f01d64899e49bbcd3447817d6814513b65be06d/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/9f01d64899e49bbcd3447817d6814513b65be06d/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.5.0",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "e00c4ecabe1fd78232d5b510a0b7328af304bf73",
+        "control": "c25e467304e5daaa4d7213ab74b94478fde35f24",
+        "gateway": "02b30ac0a699dbe7e8e6c65902666a0de1275132",
+        "library": "1b015632de2dddde6139719916b77128a9019869",
+        "store": "92d59cb4f703c9564b0f41203d2d36f95feb9460",
+        "tool-driver": "a9c8b03439b60d2ba24275bf9f17da02c245190e",
+        "ui": "fd7149b2df87ed70b8834b0b701c11a6d351c17e",
+        "inference-driver": "7fb4c875ef86ae65b601249818212b2934d8b506"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.4.0",
+    "specsCommit": "df46228a2a2e71641b8048456b3834a8e9fb9d3c",
+    "components": {
+      "agent": "1f2a8ff67c52af8c283ec1543a7fb8165d26c572",
+      "control": "ec5bcda5f723773d9d1e8aad2088e18e601cda14",
+      "gateway": "4cbf56cc90d49740bb9e3b624db400f97edc1bd8",
+      "library": "1b015632de2dddde6139719916b77128a9019869",
+      "store": "845e6803a2af6825eb1ae3fd550076cf9f3d1d0c",
+      "tool-driver": "a9c8b03439b60d2ba24275bf9f17da02c245190e",
+      "ui": "c458aa225a8d938857af00b313becb398f335d46",
+      "inference-driver": "7fb4c875ef86ae65b601249818212b2934d8b506"
+    },
+    "siteHost": "a7442935379284401c170cbd257bf3ccdc56f134",
+    "files": {
+      "install.sh": {
+        "sha256": "aacd7806c91c0de893ef0a23da967dfb0e9663507c7e220d4f2437d752220aab",
+        "size": 307883,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/df46228a2a2e71641b8048456b3834a8e9fb9d3c/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "90fe9cea32af12c6b544488d60c8e011142624681849e07c7751c663884c5673",
+        "size": 284302,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/df46228a2a2e71641b8048456b3834a8e9fb9d3c/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def",
+        "size": 115534,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/df46228a2a2e71641b8048456b3834a8e9fb9d3c/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.4.0",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "1f2a8ff67c52af8c283ec1543a7fb8165d26c572",
+        "control": "ec5bcda5f723773d9d1e8aad2088e18e601cda14",
+        "gateway": "4cbf56cc90d49740bb9e3b624db400f97edc1bd8",
+        "library": "1b015632de2dddde6139719916b77128a9019869",
+        "store": "845e6803a2af6825eb1ae3fd550076cf9f3d1d0c",
+        "tool-driver": "a9c8b03439b60d2ba24275bf9f17da02c245190e",
+        "ui": "c458aa225a8d938857af00b313becb398f335d46",
+        "inference-driver": "7fb4c875ef86ae65b601249818212b2934d8b506"
+      },
+      "dependenciesSha256": "51eff13a14bc6dc31446aa03bd2e3683f887fa3c34f083dfbf86e1a1eee44def"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.3.0",
+    "specsCommit": "ad0a2390caabc687dd6d1edc1d6fd532fcba6e5d",
+    "components": {
+      "agent": "2d01b3baf6570932c25dfc9611c47421379aa616",
+      "control": "77a15f0f1b74e83aa8c569bf88ccfc9a688bbe62",
+      "gateway": "bac6c512cd56ed9f5886bcd2bad2164024b81d30",
+      "library": "27f79fd93c8606e88c62aa0ba9ae907abca1c329",
+      "tool-driver": "3034479687dee4d20a9e8d88f1e0b7796a1eb949",
+      "ui": "d32fc86e1983b4a0b65247c5048cd86e07fd5c88",
+      "inference-driver": "9ef3e7db0d06b832dafaf43bf7e89171ec14ecf5"
+    },
+    "siteHost": "097a89c6372156b78291431677a7754f53dd89c5",
+    "files": {
+      "install.sh": {
+        "sha256": "95d94a152a17ab1758696e29f48798269c14b29be9b4b3cdcccdd8f5afd15ef1",
+        "size": 253833,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ad0a2390caabc687dd6d1edc1d6fd532fcba6e5d/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "a930e220653d4287af1a97de7f1f40cae0400f8cd6d3deda2db6ac22aaa244e9",
+        "size": 282344,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ad0a2390caabc687dd6d1edc1d6fd532fcba6e5d/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498",
+        "size": 113908,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ad0a2390caabc687dd6d1edc1d6fd532fcba6e5d/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.3.0",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "2d01b3baf6570932c25dfc9611c47421379aa616",
+        "control": "77a15f0f1b74e83aa8c569bf88ccfc9a688bbe62",
+        "gateway": "bac6c512cd56ed9f5886bcd2bad2164024b81d30",
+        "library": "27f79fd93c8606e88c62aa0ba9ae907abca1c329",
+        "tool-driver": "3034479687dee4d20a9e8d88f1e0b7796a1eb949",
+        "ui": "d32fc86e1983b4a0b65247c5048cd86e07fd5c88",
+        "inference-driver": "9ef3e7db0d06b832dafaf43bf7e89171ec14ecf5"
+      },
+      "dependenciesSha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.2.3",
+    "specsCommit": "49ec4bb2f8a6bd674c4cb6441e2d33da299d11be",
+    "components": {
+      "agent": "ceca698e4354736d3e32f106187511079e5b56bd",
+      "control": "ea2440d49809910bbdc99e40c1148e1ff3c09002",
+      "gateway": "d15342fed555feab31e5bc0a27431ddce2fe8c11",
+      "library": "52877227470b8e65690f2bdedf413428a9ad9089",
+      "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+      "ui": "cafd31261b91e438321e16702839cb26c4694a35",
+      "inference-driver": "c116ef5d9c1db2258e9057423bc1ffbf4e88ed80"
+    },
+    "siteHost": "097a89c6372156b78291431677a7754f53dd89c5",
+    "files": {
+      "install.sh": {
+        "sha256": "23b2113810d96c8563a0b1ac128ac7c00313fbdb974e1461cfcf16a8778e6f6d",
+        "size": 253833,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/49ec4bb2f8a6bd674c4cb6441e2d33da299d11be/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "75f9ba28342ccd417a9e952a64b17a1ff95ebfb78293075d40544b796ddc0c1b",
+        "size": 282384,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/49ec4bb2f8a6bd674c4cb6441e2d33da299d11be/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498",
+        "size": 113908,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/49ec4bb2f8a6bd674c4cb6441e2d33da299d11be/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.2.3",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "ceca698e4354736d3e32f106187511079e5b56bd",
+        "control": "ea2440d49809910bbdc99e40c1148e1ff3c09002",
+        "gateway": "d15342fed555feab31e5bc0a27431ddce2fe8c11",
+        "library": "52877227470b8e65690f2bdedf413428a9ad9089",
+        "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+        "ui": "cafd31261b91e438321e16702839cb26c4694a35",
+        "inference-driver": "c116ef5d9c1db2258e9057423bc1ffbf4e88ed80"
+      },
+      "dependenciesSha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.2.2",
+    "specsCommit": "cf81966790d1efe109ef548ddfeada5aed81406b",
+    "components": {
+      "agent": "381552653f1b2dc9e1cb9b0a6351428206947eb9",
+      "control": "c00bad5bacd80c3e898702dc7b9fb18571ed807d",
+      "gateway": "d15342fed555feab31e5bc0a27431ddce2fe8c11",
+      "library": "70c5f9820af4a2337cddea4052aab6e9c25ed8f3",
+      "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+      "ui": "85f14b98fd4bd862817800e33bf7624fabb4cef8",
+      "inference-driver": "c116ef5d9c1db2258e9057423bc1ffbf4e88ed80"
+    },
+    "siteHost": "097a89c6372156b78291431677a7754f53dd89c5",
+    "files": {
+      "install.sh": {
+        "sha256": "1524ac7d6bb81afeaad2ad41794338b441ce0cd9e629dcdb2fdb38c9cbb6972f",
+        "size": 253833,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/cf81966790d1efe109ef548ddfeada5aed81406b/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "f46526b11db69dbd6d8888ad477d1875143ded539accb21472167381e2d837a8",
+        "size": 282384,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/cf81966790d1efe109ef548ddfeada5aed81406b/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498",
+        "size": 113908,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/cf81966790d1efe109ef548ddfeada5aed81406b/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.2.2",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "381552653f1b2dc9e1cb9b0a6351428206947eb9",
+        "control": "c00bad5bacd80c3e898702dc7b9fb18571ed807d",
+        "gateway": "d15342fed555feab31e5bc0a27431ddce2fe8c11",
+        "library": "70c5f9820af4a2337cddea4052aab6e9c25ed8f3",
+        "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+        "ui": "85f14b98fd4bd862817800e33bf7624fabb4cef8",
+        "inference-driver": "c116ef5d9c1db2258e9057423bc1ffbf4e88ed80"
+      },
+      "dependenciesSha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.2.1",
+    "specsCommit": "89cd6b13ac24eeed293d91b954b982ff0ba9c374",
+    "components": {
+      "agent": "11950e326b67b9a482e88671ded0ce7df8dc263b",
+      "control": "4710ce829c99b3a5fbed4a3461f157c93d8040a8",
+      "gateway": "775600a750cbc527318b27c18b3ed3252bb10728",
+      "library": "70c5f9820af4a2337cddea4052aab6e9c25ed8f3",
+      "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+      "ui": "187c80e210f981d95d014aa97bdc5fdf8522b493",
+      "inference-driver": "ce924a345b5af7c3c5888a535b64507b0d3a0f10"
+    },
+    "siteHost": "097a89c6372156b78291431677a7754f53dd89c5",
+    "files": {
+      "install.sh": {
+        "sha256": "0b872339f46459711caaa239a5a6ff0e9d7522d6b99ada0efc3f368315c238cb",
+        "size": 253833,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/89cd6b13ac24eeed293d91b954b982ff0ba9c374/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "7ddfeee17bb64a009779cd3329e56f9a4a287ccac613355ee332ec88d4ed4123",
+        "size": 282384,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/89cd6b13ac24eeed293d91b954b982ff0ba9c374/scripts/install.ps1"
+      },
+      "requirements.lock": {
+        "sha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498",
+        "size": 113908,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/89cd6b13ac24eeed293d91b954b982ff0ba9c374/release/requirements.lock"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.2.1",
+    "releaseInputs": {
+      "format": 1,
+      "python": "3.12",
+      "uvMinimum": "0.12.18",
+      "components": {
+        "agent": "11950e326b67b9a482e88671ded0ce7df8dc263b",
+        "control": "4710ce829c99b3a5fbed4a3461f157c93d8040a8",
+        "gateway": "775600a750cbc527318b27c18b3ed3252bb10728",
+        "library": "70c5f9820af4a2337cddea4052aab6e9c25ed8f3",
+        "tool-driver": "f5dc64a475756d94d0b8976a9189542b0d0f1831",
+        "ui": "187c80e210f981d95d014aa97bdc5fdf8522b493",
+        "inference-driver": "ce924a345b5af7c3c5888a535b64507b0d3a0f10"
+      },
+      "dependenciesSha256": "266568e25707278b36f6ef0f1439dffd94b2a9f44e7a50bf5cf3c6b633ef5498"
+    },
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.2.0",
+    "specsCommit": "1fd8ab559f7f0ee83d0057735de56990911fe6ea",
+    "components": {
+      "agent": "4e070c4f549782aaf68b781936ce13399ba765aa",
+      "control": "3c378a13e1e732ad8cbabd8daa09b554cc6bf8b2",
+      "gateway": "7b9a4c4c47b0ebd66bcfa42d1974ffad700f7ddc",
+      "library": "a4669642672bd9dca075c8f8ef014f53e47bfb3d",
+      "tool-driver": "4b4f66784930a86341e523910c18cbbbb3e2ed6e",
+      "ui": "064d6c54b3a385dfbdf32f7259aa187adf64e563",
+      "inference-driver": "ef4eea3c568e800e4a175ba8e9235824f968317a"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "5bac86e290c93f9062d755ea4e0f7dc00dce8453185f35f040340ccc8b739827",
+        "size": 229093,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/1fd8ab559f7f0ee83d0057735de56990911fe6ea/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "f187ba1a7e6a41217dec4628d0610937a50708958b4c084fc0dce61c4526da40",
+        "size": 257644,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/1fd8ab559f7f0ee83d0057735de56990911fe6ea/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.2.0",
+    "scope": "Eugene source pins and hashed Python runtime/build dependencies; interpreter patch, bootstrap uv, engines and models are not locked",
+    "offlineRemoval": true
+  },
+  {
+    "version": "v0.1.0",
+    "specsCommit": "b9de033b766115cde12232e4d0eb4794af760499",
+    "components": {
+      "agent": "d683bf92d375e9853a86000011b629ff362ec892",
+      "control": "d4886ef87a81fa781a0139ba12f05d7c58dd9c8a",
+      "gateway": "e179190d5ac5c14184f70c9894a0fd83fbefc064",
+      "library": "6e22230b163c7e82aed578c738a02d4058bbb548",
+      "tool-driver": "df23d9223624f2a08b48eefeea9790b678bd159c",
+      "ui": "82d5017a9f62db0996c8120c7401d44186950fe9",
+      "inference-driver": "f1e29df9420f148e6349fa6bee1f76507923f82a"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "50ef62eb3ce006e86b7cfebfcd355aa0620cfb6a5d8aed86afb2b7689efa6135",
+        "size": 71285,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/b9de033b766115cde12232e4d0eb4794af760499/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "de0c4e206c6a56cd5e03f7d4235d1006ccbe45e2ec7642c59811b1de4fa076dc",
+        "size": 117627,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/b9de033b766115cde12232e4d0eb4794af760499/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.6",
+    "specsCommit": "ee3acf1466a160bb2c0abe6b69dc66dd2de0f6b2",
+    "components": {
+      "agent": "cd348264b1c4908ec50f97c3e47801bb57031adc",
+      "control": "6a3c24bdc7bda8f837442c191b19f16f13327226",
+      "gateway": "05efc8800711ac31f6b4ea7c8fae9acc40aa5e03",
+      "library": "6e22230b163c7e82aed578c738a02d4058bbb548",
+      "tool-driver": "df23d9223624f2a08b48eefeea9790b678bd159c",
+      "ui": "872abd5c22c977e46f379026b3cc74035b98937b",
+      "inference-driver": "53412d5c34ad15ad393bad3ab36c09e7c7312ab4"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "7831851cb51cc9e86222b818df05fa20c0e3829091c1cbed8fa83d0388a56ce0",
+        "size": 71285,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ee3acf1466a160bb2c0abe6b69dc66dd2de0f6b2/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "fdd2d007c2a54080b50c3dd1f8296a424136bb9e16ec93c8fca05572bf72aace",
+        "size": 117627,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ee3acf1466a160bb2c0abe6b69dc66dd2de0f6b2/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.6",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.5",
+    "specsCommit": "a1f7f40548a6168ed2040c021fab2a37219a8d4a",
+    "components": {
+      "agent": "89358602ab96a5282ea74fcf16aba7befb2db138",
+      "control": "847200f920949e2ef9762b28be9a413cbc319a39",
+      "gateway": "9d3dcd7003de7d4f36216dc196808cbe1c1a54f6",
+      "library": "f4e79794fad46e856d9ee6a36b1bc26ba8ae2166",
+      "ui": "678588bae4875d809c898cee4c7a910501053de6",
+      "inference-driver": "89770eacdca7f49342c1c3da3a01e0ee197ce3bc"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "16217d7abb85d980beb29265e12675a0b327aff6da6855ecba080c1b5b08b6b6",
+        "size": 64377,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/a1f7f40548a6168ed2040c021fab2a37219a8d4a/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "e44c0675142f942c3919ec135aa1fd41c7f67a34baaf42204c5be93a4092d6e5",
+        "size": 114929,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/a1f7f40548a6168ed2040c021fab2a37219a8d4a/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.5",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.4",
+    "specsCommit": "da76daf2aec63356f5cea86ad6c040d7627ffc94",
+    "components": {
+      "agent": "1b416daf176d2470f4a798805530443e860e5ae9",
+      "control": "40ec14303fdf274aec4b70885a766766a63b4dca",
+      "gateway": "f6e02115ca3f72153eac4cf84ae171853be649cf",
+      "library": "cec7815d73bb3d64a2d82e93d4825491c41b3153",
+      "ui": "a7ab175f01e4589f5c4d7bb33567bb719d999dce",
+      "inference-driver": "8c6f5a8d222b07f0258e9637e2def733b1a6d012"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "25e25489c1c569e210a76c453e2e34ea8476ef7e05ce7e49a4b16c8e620768f4",
+        "size": 64377,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/da76daf2aec63356f5cea86ad6c040d7627ffc94/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "96a53b37a46c415e0458f282891fef83097192cb87d4ee1e2e50a12dca4256dc",
+        "size": 114929,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/da76daf2aec63356f5cea86ad6c040d7627ffc94/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.4",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.3",
+    "specsCommit": "9f23fc2bcd5d93ab497c5c7edd7941867dd6880c",
+    "components": {
+      "agent": "8a87b1d5fce16a6eef9692ac357e944464d08ee0",
+      "control": "b14bd5764d233944ad9209104ca97e1ba40a418e",
+      "gateway": "2f4d8ddbabd8400dae6fcd9689fc195653e88d4d",
+      "library": "47dfdf032ab9cc63cef3753e37af0d08c2b71e23",
+      "ui": "20c972f59a8c1f3ea10af329c05d2face3098efb",
+      "inference-driver": "f754620003950991b546503f79775450f1113737"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "457c9b067450f1b5a6d581d037fb57ef54ca2af0e685161adfe26b39802f9bb2",
+        "size": 57154,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/9f23fc2bcd5d93ab497c5c7edd7941867dd6880c/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "9b7fe90300a5b3cd3c1093a7bafa0973021b005ffbc518f962044859b7bb3a2f",
+        "size": 106670,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/9f23fc2bcd5d93ab497c5c7edd7941867dd6880c/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.3",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.2",
+    "specsCommit": "ba0e6f7273ccc7063045da64cfe860ec87d7316c",
+    "components": {
+      "agent": "d1cfe73140f464c8772f45f57441c6c0fbcf7fc1",
+      "control": "7fe2d17c213b27860cd6bbf9db406b4f0973ae39",
+      "gateway": "899ae992f6752439924a9ffbd050f2d4fa9cd63b",
+      "library": "8502ac33cb6ac5bf66e07ac1a0afe39967ef98e1",
+      "ui": "0e3a2028f8c7dffae55f6507818e964c47e6c0cd",
+      "inference-driver": "9d2b0b42feffee1181932527959b0341ab3c51ce"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "6590a62ec23d2c9af6350a1e4c4b370603565813f8789005ed6d6bbbf700ad1f",
+        "size": 28199,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ba0e6f7273ccc7063045da64cfe860ec87d7316c/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "543d79300dcc6ca7eca0d2a8d6ad12599496095f9fe12facf120994951fe7669",
+        "size": 73025,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/ba0e6f7273ccc7063045da64cfe860ec87d7316c/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.2",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  },
+  {
+    "version": "v0.1.0-alpha.1",
+    "specsCommit": "501e23c58957a49afb587df28f4ce3419c09908a",
+    "components": {
+      "agent": "c0b7f67268a2c28b6ac95762c0daf6603f9857ad",
+      "control": "612c56bddfa8faf06d39288ad5e165fa7ba844df",
+      "gateway": "aa24529c2b0f44f0e314af361aab5ff7d17c9884",
+      "library": "766ecb80712ebf8e328d9f25073cf4d1f13af1ff",
+      "ui": "53062088ac6522e4746ac5fcae26d331d5d85906",
+      "inference-driver": "4dc12fe2f0b1bd49a37870848731f6945ab6ff61"
+    },
+    "files": {
+      "install.sh": {
+        "sha256": "3ce9b5ba547c05b1ca5fcbf100273503770f521a0cfb82038e905642c88f8635",
+        "size": 27723,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/501e23c58957a49afb587df28f4ce3419c09908a/scripts/install.sh"
+      },
+      "install.ps1": {
+        "sha256": "934f5e3022de3828c81812b1a1a1301dce3d3cb9c35f7640ba619f69c185e38f",
+        "size": 72729,
+        "source": "https://raw.githubusercontent.com/eugene-plexus/specs/501e23c58957a49afb587df28f4ce3419c09908a/scripts/install.ps1"
+      }
+    },
+    "container": "ghcr.io/eugene-plexus/control-plane:v0.1.0-alpha.1",
+    "scope": "Eugene source pins; upstream tools, Python dependencies, engines and models are not locked"
+  }
+]
