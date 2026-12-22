@@ -52,7 +52,7 @@ jobs:
             packages/ui/package-lock.json
             packages/workbench/web/package-lock.json
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
