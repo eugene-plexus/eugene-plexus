@@ -145,10 +145,15 @@ def generate_python(selected: set[str]) -> None:
 
         if pkg == "workbench":
             wb_src = ROOT / "packages" / "workbench" / "src" / "eugene_plexus_workbench"
-            if (ROOT / "protocols" / "a2ui").is_dir():
-                shutil.copytree(ROOT / "protocols" / "a2ui", wb_src / "a2ui_schema", dirs_exist_ok=True)
-            if (ROOT / "protocols" / "ag-ui").is_dir():
-                shutil.copytree(ROOT / "protocols" / "ag-ui", wb_src / "agui_schema", dirs_exist_ok=True)
+            proto_dir = CONTRACTS / "protocols"
+            if (proto_dir / "a2ui").is_dir():
+                shutil.copytree(
+                    proto_dir / "a2ui", wb_src / "a2ui_schema", dirs_exist_ok=True
+                )
+            if (proto_dir / "ag-ui").is_dir():
+                shutil.copytree(
+                    proto_dir / "ag-ui", wb_src / "agui_schema", dirs_exist_ok=True
+                )
 
     if not jobs:
         return
@@ -164,8 +169,8 @@ def generate_python(selected: set[str]) -> None:
 def _refresh_run_operations_snapshot() -> None:
     import json
 
-    from fastapi import FastAPI
     from eugene_plexus_library.routes.run_operations import router
+    from fastapi import FastAPI
 
     snap_path = CONTRACTS / "openapi" / "run-operations.json"
     existing = json.loads(snap_path.read_text(encoding="utf-8")) if snap_path.exists() else {}
@@ -187,11 +192,21 @@ def generate_ui() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Offline OpenAPI codegen for the Eugene Plexus monorepo.")
-    parser.add_argument("targets", nargs="*", help="Optional subset of targets (e.g. gateway ui)")
-    parser.add_argument("--check", action="store_true", help="Fail if generated files differ from git")
-    parser.add_argument("--python-only", action="store_true", help="Only generate Python targets")
-    parser.add_argument("--ui-only", action="store_true", help="Only generate UI TypeScript targets")
+    parser = argparse.ArgumentParser(
+        description="Offline OpenAPI codegen for the Eugene Plexus monorepo."
+    )
+    parser.add_argument(
+        "targets", nargs="*", help="Optional subset of targets (e.g. gateway ui)"
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="Fail if generated files differ from git"
+    )
+    parser.add_argument(
+        "--python-only", action="store_true", help="Only generate Python targets"
+    )
+    parser.add_argument(
+        "--ui-only", action="store_true", help="Only generate UI TypeScript targets"
+    )
     args = parser.parse_args(argv)
 
     all_names = set(PYTHON_TARGETS) | {"ui"}
