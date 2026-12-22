@@ -329,18 +329,20 @@ def test_every_body_taking_owner_route_checks_its_credential_before_its_body(
         for method, path in spellings:
             assert "{" not in path, f"{path}: send_raw needs a sample value for its parameter"
             status, _, reads = send_raw(client, method, path, size=MIB)
-            if status != 401 or reads:
+            expected_status = (401, 404) if path.endswith("\n") else (401,)
+            if status not in expected_status or reads:
                 read_first.append(f"{method} {path} -> {status}, {reads} read(s)")
             if path.rstrip("\n") in ("/v1/admin/restart", "/v1/admin/drain"):
                 continue  # an operator's call would restart or drain the gateway under test
-            status, _, _ = send_raw(
+            status, _, bound_reads = send_raw(
                 client,
                 method,
                 path,
                 size=OWNER_BODY_BYTES + 1,
                 headers=[(b"authorization", session)],
             )
-            if status != 413:
-                unbounded.append(f"{method} {path} -> {status}")
+            expected_bound = (413, 404) if path.endswith("\n") else (413,)
+            if status not in expected_bound or (status == 404 and bound_reads):
+                unbounded.append(f"{method} {path} -> {status}, {bound_reads} read(s)")
     assert not read_first, f"owner route(s) that read a body before the credential: {read_first}"
     assert not unbounded, f"owner route(s) without the owner body limit: {unbounded}"

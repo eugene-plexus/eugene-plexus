@@ -63,8 +63,21 @@ class Purpose(StrEnum):
     metrics = 'metrics'
 
 
-class RoleRoutingItem(RootModel[str]):
+class RoleRoutingModel(RootModel[str]):
     root: str = Field(..., max_length=256, min_length=1)
+
+
+class RoleRoutingModels(RootModel[list[RoleRoutingModel]]):
+    """
+    Ordered model priority list for one model role in a group's `RoleRouting`.
+    """
+
+    root: list[RoleRoutingModel] = Field(
+        ...,
+        description="Ordered model priority list for one model role in a group's `RoleRouting`.",
+        max_length=16,
+        min_length=1,
+    )
 
 
 class ModelGroup(BaseModel):
@@ -292,11 +305,9 @@ class ClientAdmissionResult(BaseModel):
         None,
         description="The verified person's queue band from their permission groups\n(row 70): the highest band any of their groups sets. Present only\nwhen the root verified a person (`personId`) and one of their\ngroups sets a band. Absent for a key with no person, a release, or\na person whose groups set none: the key's own band, or the\ninstall's default, applies. Never taken from the caller.\n",
     )
-    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
+    roleRouting: dict[str, RoleRoutingModels] | None = Field(
         None,
         description="The verified person's routing by model role (row 37), from their\nactive group (`Person.activeGroup`). Present only when the root\nverified a person and that group routes at least one role. A\nrequest for `role:<role>` that this names tries these models in\norder, after the gateway drops every model outside the allowed\nset (`modelLimits` and the key's list); a role it does not name\nuses the install's slot. Absent: the\ninstall's routing for every role, as before row 37. Never taken\nfrom the caller.\n",
-        max_length=16,
-        min_length=1,
     )
     routingGroup: ModelGroup | None = Field(
         None,

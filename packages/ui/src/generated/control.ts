@@ -4179,7 +4179,7 @@ export interface components {
          *     (`components/common.yaml`); a root refuses any other.
          */
         RoleRouting: {
-            [key: string]: string[];
+            [key: string]: components["schemas"]["RoleRoutingModels"];
         };
         /** @description A permission group, as a refusal names it (row 37). */
         ModelGroup: {
@@ -6644,6 +6644,8 @@ export interface components {
          * @enum {string}
          */
         ModelPriceLocality: "local" | "external" | "unknown";
+        /** @description Ordered model priority list for one model role in a group's `RoleRouting`. */
+        RoleRoutingModels: string[];
         /**
          * @description Error response shape, modeled on RFC 7807 (problem+json). Every
          *     Eugene Plexus component returns this for 4xx / 5xx responses.

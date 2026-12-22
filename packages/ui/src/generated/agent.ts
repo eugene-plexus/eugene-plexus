@@ -10110,6 +10110,8 @@ export interface components {
          * @enum {string}
          */
         QueueBand: "interactive" | "background" | "sheddable";
+        /** @description Ordered model priority list for one model role in a group's `RoleRouting`. */
+        RoleRoutingModels: string[];
         /**
          * @description Row 37: for each model role, the models a person's requests for
          *     `role:<role>` try, in order. A role not named here uses the
@@ -10117,7 +10119,7 @@ export interface components {
          *     (`components/common.yaml`); a root refuses any other.
          */
         RoleRouting: {
-            [key: string]: string[];
+            [key: string]: components["schemas"]["RoleRoutingModels"];
         };
         /** @description A permission group, as a refusal names it (row 37). */
         ModelGroup: {

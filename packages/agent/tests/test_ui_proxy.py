@@ -487,7 +487,10 @@ def test_the_installed_distribution_is_found_when_it_is_there(tmp_path: Path) ->
     `eugene-plexus-ui` installed, `locate()` finds it with no override.
     Skipped rather than failed where it is not installed, because a unit
     suite must not require a Node build to run."""
-    pytest.importorskip("eugene_plexus_ui")
+    ui_mod = pytest.importorskip("eugene_plexus_ui")
+    static_fn = getattr(ui_mod, "static_dir", None)
+    if callable(static_fn) and not (Path(static_fn()) / "index.html").is_file():
+        pytest.skip("eugene-plexus-ui editable checkout has no Node build output yet")
     assets = ui_assets.locate(None)
     assert assets, assets.reason
     assert assets.source == ui_assets.UI_DISTRIBUTION

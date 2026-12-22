@@ -1016,20 +1016,21 @@ class Purpose(StrEnum):
     metrics = 'metrics'
 
 
-class RoleRoutingItem(RootModel[str]):
+class RoleRoutingModel(RootModel[str]):
     root: str = Field(..., max_length=256, min_length=1)
 
 
-class RoleRouting(RootModel[dict[str, list[RoleRoutingItem]]]):
+class RoleRoutingModels(RootModel[list[RoleRoutingModel]]):
     """
-    Row 37: for each model role, the models a person's requests for
-    `role:<role>` try, in order. A role not named here uses the
-    install's slot (`modelSlots`). The keys are `ModelRole` values
-    (`components/common.yaml`); a root refuses any other.
-
+    Ordered model priority list for one model role in a group's `RoleRouting`.
     """
 
-    root: dict[str, list[RoleRoutingItem]] = Field(..., max_length=16, min_length=1)
+    root: list[RoleRoutingModel] = Field(
+        ...,
+        description="Ordered model priority list for one model role in a group's `RoleRouting`.",
+        max_length=16,
+        min_length=1,
+    )
 
 
 class ModelGroup(BaseModel):
@@ -4467,7 +4468,7 @@ class GroupPolicies(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    roleRouting: RoleRouting | None = Field(
+    roleRouting: dict[str, RoleRoutingModels] | None = Field(
         None,
         description="Row 37: the models the members' requests for each role try, in\norder. A role not named, or null, uses the install's routing.\nEvery model listed must be in this group's own `allowedModels`\nwhen it sets one (a write that breaks this is a 422). Models\noutside a member's allowed set are dropped when a request runs;\na role whose list keeps none uses the install's list, filtered.\n",
     )
@@ -5621,11 +5622,9 @@ class ClientAdmissionResult(BaseModel):
         None,
         description="The verified person's queue band from their permission groups\n(row 70): the highest band any of their groups sets. Present only\nwhen the root verified a person (`personId`) and one of their\ngroups sets a band. Absent for a key with no person, a release, or\na person whose groups set none: the key's own band, or the\ninstall's default, applies. Never taken from the caller.\n",
     )
-    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
+    roleRouting: dict[str, RoleRoutingModels] | None = Field(
         None,
         description="The verified person's routing by model role (row 37), from their\nactive group (`Person.activeGroup`). Present only when the root\nverified a person and that group routes at least one role. A\nrequest for `role:<role>` that this names tries these models in\norder, after the gateway drops every model outside the allowed\nset (`modelLimits` and the key's list); a role it does not name\nuses the install's slot. Absent: the\ninstall's routing for every role, as before row 37. Never taken\nfrom the caller.\n",
-        max_length=16,
-        min_length=1,
     )
     routingGroup: ModelGroup | None = Field(
         None,
@@ -6459,11 +6458,9 @@ class PoliciesInEffect(BaseModel):
         None,
         description="Row 37: the group `roleRouting` comes from: the person's chosen\n`activeGroup`, else the first of their `groups` that exists.\nPresent only when that group routes a role; `/oidc/active-group`\nalways says which group is in effect.\n",
     )
-    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
+    roleRouting: dict[str, RoleRoutingModels] | None = Field(
         None,
         description="Row 37. The active group's routing by role. Absent is the install's.",
-        max_length=16,
-        min_length=1,
     )
     modelLimits: list[GroupModelLimit] | None = Field(
         None,
