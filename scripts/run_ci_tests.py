@@ -37,7 +37,12 @@ GROUPS: dict[str, tuple[str, ...]] = {
 
 
 def _clean_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if not k.startswith("EUGENE_PLEXUS_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("EUGENE_PLEXUS_")}
+    runner_temp = env.get("RUNNER_TEMP")
+    if os.name == "nt" and runner_temp and Path(runner_temp).is_dir():
+        env["TEMP"] = runner_temp
+        env["TMP"] = runner_temp
+    return env
 
 
 def main(argv: list[str] | None = None) -> int:

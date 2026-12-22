@@ -153,6 +153,7 @@ def build(tmp_path, monkeypatch):
     (llama / "ggml" / "CMakeLists.txt").write_text("")
     (llama / "gguf-py").mkdir()
     monkeypatch.setattr(strata_prepare, "venv_python", lambda _root: Path(sys.executable))
+    monkeypatch.setattr(strata_prepare, "free_bytes", lambda _path: 200 * 10**9)
     folder = tmp_path / "models"
     repo = folder / "ISTA-DASLab" / "Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
     repo.mkdir(parents=True)
