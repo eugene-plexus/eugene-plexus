@@ -1,4 +1,4 @@
-<!-- Thanks for contributing to Eugene Plexus / specs! -->
+<!-- Thanks for contributing to Eugene Plexus! -->
 
 ## Summary
 
@@ -6,17 +6,15 @@
 
 ## Type of change
 
-- [ ] New endpoint or schema
-- [ ] Refinement to existing schema (tightening types, fixing descriptions, etc.)
-- [ ] **Breaking change** (consumer repos must update)
-- [ ] New OpenAPI document for a new component
-- [ ] Tooling / CI / docs
+- [ ] Bug fix
+- [ ] Feature or runtime improvement
+- [ ] OpenAPI contract or schema update (`contracts/openapi/`)
+- [ ] Web Console (`packages/ui`), Workbench UI (`packages/workbench/web`), or Website (`website/`)
+- [ ] Installer, packaging, CI, or documentation
 
 ## Checklist
 
-- [ ] Every commit is signed off (`git commit -s`, or `git rebase --signoff main` for an existing branch). CI will block PRs without DCO sign-offs — see [CONTRIBUTING.md](../CONTRIBUTING.md).
-- [ ] Every modified spec validates: `python -m openapi_spec_validator openapi/<spec>.yaml`
-- [ ] Redocly lint passes: `npx --yes @redocly/cli@2.30.4 lint openapi/<spec>.yaml`
-- [ ] If this is a breaking change, the document's `info.version` is bumped and the breaking change is described in the summary above.
-- [ ] For contract changes, affected consumers and codegen input-list changes are identified (agent, control, gateway, inference-driver, library, ui).
-- [ ] For docs-only changes, local links and current-state claims are checked; contract validation items above may be marked not applicable.
+- [ ] Every commit is signed off (`git commit -s`). CI enforces DCO sign-off on pull requests — see [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [ ] Architecture boundaries hold (`uv run lint-imports`) and modified Python modules pass `uv run ruff check`.
+- [ ] If OpenAPI contracts changed, `uv run python scripts/codegen-inputs.py` passes and generated Python/TypeScript models were refreshed with `uv run python scripts/codegen.py`.
+- [ ] Relevant Python unit/integration test suites (`pytest`) and frontend checks (`typecheck` / `test`) pass.

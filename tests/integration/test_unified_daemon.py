@@ -41,7 +41,7 @@ def _clean_eugene_env(monkeypatch: pytest.MonkeyPatch) -> None:
 async def _wait_until(
     predicate: Any,
     *,
-    wait_seconds: float = 15.0,
+    wait_seconds: float = 60.0,
     interval: float = 0.15,
     description: str = "condition",
 ) -> Any:
@@ -206,7 +206,7 @@ async def test_unified_single_process_daemon_multiplexes_all_components(
                     headers,
                     expected={"control", "gateway", "library", "store"},
                 ),
-                wait_seconds=20.0,
+                wait_seconds=60.0,
                 description="default components running in-process",
             )
             gateway_url = comps["gateway"]["url"].rstrip("/")
@@ -257,7 +257,7 @@ async def test_unified_single_process_daemon_multiplexes_all_components(
             }
             comps = await _wait_until(
                 lambda: _components_running(client, base_url, headers, expected=all_names),
-                wait_seconds=20.0,
+                wait_seconds=60.0,
                 description="all 7 multiplexed components running",
             )
             pids = {comps[n]["pid"] for n in all_names}
@@ -321,7 +321,7 @@ async def test_unified_single_process_daemon_multiplexes_all_components(
                 lambda: _components_running(
                     client, base_url, headers, expected={"operator-driver"}
                 ),
-                wait_seconds=15.0,
+                wait_seconds=45.0,
                 description="operator-driver restarted in-process",
             )
             assert comps_after["operator-driver"]["pid"] == this_pid

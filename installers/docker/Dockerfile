@@ -15,7 +15,7 @@ COPY packages/ui/ packages/ui/
 RUN npm --prefix packages/ui run build:python
 
 # --- Stage 2: Build workspace Python wheels -----------------------------------
-FROM ghcr.io/astral-sh/uv:0.14-python3.12-bookworm-slim AS wheel-builder
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS wheel-builder
 
 ARG COMMIT_SHA=""
 ARG COMMIT_DATE=""
