@@ -1,0 +1,89 @@
+{
+  "source": "eugene-plexus/agent da28805: operations.flag_class(engine, field) for every field of every adapter flag_schema(). Regenerate with tests/fixtures/engine_flags.py.",
+  "engines": {
+    "kev": {
+      "fallback": "path"
+    },
+    "llama_cpp": {
+      "chatTemplateFile": "path",
+      "sameAnswerEveryTime": "operations",
+      "reuseRepeatedText": "operations",
+      "draftWith": "operations",
+      "draftModelPath": "path",
+      "draftTokens": "operations",
+      "projectorPath": "path",
+      "projectorOnCpu": "operations",
+      "contextSize": "operations",
+      "gpuLayers": "operations",
+      "parallelSlots": "operations",
+      "batchSize": "operations",
+      "ubatchSize": "operations",
+      "threads": "operations",
+      "flashAttention": "operations",
+      "cacheType": "operations",
+      "memoryMargin": "operations",
+      "cacheRam": "operations",
+      "cacheReuse": "operations",
+      "ctxCheckpoints": "operations",
+      "continuousBatching": "operations",
+      "slotPinning": "operations",
+      "mainGpu": "operations",
+      "devices": "operations",
+      "splitMode": "operations",
+      "tensorSplit": "operations",
+      "mlock": "operations",
+      "noMmap": "operations",
+      "missingCard": "operations"
+    },
+    "mlx": {
+      "maxTokens": "operations",
+      "promptCacheSize": "operations",
+      "promptCacheBytes": "operations",
+      "decodeConcurrency": "operations",
+      "promptConcurrency": "operations",
+      "prefillStepSize": "operations",
+      "draftModel": "path",
+      "numDraftTokens": "operations",
+      "adapterPath": "path",
+      "trustRemoteCode": "owner",
+      "chatTemplate": "operations"
+    },
+    "sd_cpp": {
+      "maxVramGiB": "operations",
+      "offloadToCpu": "operations",
+      "vaeTiling": "operations",
+      "threads": "operations",
+      "steps": "operations",
+      "cfgScale": "operations",
+      "samplingMethod": "operations"
+    },
+    "strata": {
+      "speedProjection": "operations",
+      "gpus": "operations",
+      "layerSplit": "operations"
+    },
+    "vllm": {
+      "sameAnswerEveryTime": "operations",
+      "source": "operations",
+      "shmSizeGiB": "operations",
+      "reuseRepeatedText": "operations",
+      "draftWith": "operations",
+      "draftModelPath": "path",
+      "draftTokens": "operations",
+      "maxModelLen": "operations",
+      "gpuMemoryUtilization": "operations",
+      "kvCacheDtype": "operations",
+      "tensorParallelSize": "operations",
+      "pipelineParallelSize": "operations",
+      "maxNumSeqs": "operations",
+      "maxNumBatchedTokens": "operations",
+      "dtype": "operations",
+      "enforceEager": "operations",
+      "quantization": "operations",
+      "trustRemoteCode": "owner",
+      "kvOffloadGb": "operations",
+      "tokenizer": "path",
+      "missingCard": "operations"
+    }
+  }
+}
