@@ -1,0 +1,173 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eugene-plexus-workbench"
+version = "0.1.0"
+description = "Workbench: Eugene Plexus's own chat app, a spoke that reaches the hub only through the doors every other app uses."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+authors = [
+    { name = "Eugene Plexus contributors" },
+]
+keywords = ["eugene-plexus", "llm", "chat", "openid-connect", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Communications :: Chat",
+]
+
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    # Every model and every search is an HTTP call to the gateway.
+    "httpx>=0.27,<1",
+    "truststore>=0.10,<1",
+    "mcp>=2.3,<2.4",
+    "httpx2>=2.10,<3",
+    "jsonschema>=4.20,<5",
+    "referencing>=0.37,<1",
+    # Signing in with Eugene (C2) is OpenID Connect; Authlib is the client
+    # library Open WebUI uses, and joserfc (its JOSE half) checks ID tokens.
+    "authlib>=1.8,<2",
+    "joserfc>=1.6.1,<2",
+    # Attachments arrive as multipart uploads.
+    "python-multipart>=0.0.20,<0.1",
+    # Reading the files people attach (MR2, `knowledge/extract.py`), in a child
+    # process: PDFium for PDFs (BSD-3 and Apache-2.0) with pypdf (BSD-3) for what
+    # it refuses, and python-docx (MIT) for Word. Never PyMuPDF: it is AGPL,
+    # and Eugene is Apache-2.0.
+    "pypdfium2>=5,<6",
+    "pypdf>=6,<7",
+    "python-docx>=1.2,<2",
+    # Search by meaning (MR5, `knowledge/vectors.py`): a person's vectors are one numpy
+    # matrix and a search is one product of it (8.6 ms for 100,000 passages). One wheel for
+    # CPython 3.12 on Windows (x64, ARM64), macOS (Intel, Apple silicon) and Linux (glibc and
+    # musl, x86-64 and arm64), so no installer needs a compiler or an extension to load.
+    "numpy>=2.0,<3",
+    # A skill's SKILL.md opens with YAML frontmatter (row 32, `skills.py`): read with the safe
+    # loader, aliases refused. The same requirement other components already declare.
+    "pyyaml>=6.0,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "pytest-asyncio==0.26.0",
+    "pytest-xdist==3.8.0",
+    "ruff==0.15.14",
+    "mypy==1.20.2",
+    "datamodel-code-generator==0.57.0",
+]
+
+[project.scripts]
+eugene-plexus-workbench = "eugene_plexus_workbench.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/eugene-plexus"
+Repository = "https://github.com/eugene-plexus/workbench"
+Specs = "https://github.com/eugene-plexus/specs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eugene_plexus_workbench"]
+# The built front end is gitignored on `main` and committed on `dist`, and
+# hatch leaves out what .gitignore names unless it is listed here. Without
+# this a dist archive would install with no browser half, as `ui`'s wheel
+# once did.
+artifacts = ["src/eugene_plexus_workbench/static/**"]
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/eugene_plexus_workbench/static/**"]
+
+# -----------------------------------------------------------------------------
+# Ruff (linter + formatter)
+# -----------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "src/eugene_plexus_workbench/_generated",
+    "web",
+]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",   # pycodestyle / pyflakes
+    "I",             # isort
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "ASYNC",         # async-correctness
+    "SIM",           # simplifications
+    "RUF",
+]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+# Labelled messages are the words a person would type, kept whole.
+"src/eugene_plexus_workbench/memory_measure.py" = ["E501"]
+# FastAPI's Depends() and File() defaults are the framework's idiom.
+"src/eugene_plexus_workbench/api.py" = ["B008"]
+"src/eugene_plexus_workbench/media_api.py" = ["B008"]
+"src/eugene_plexus_workbench/saved_api.py" = ["B008"]
+"src/eugene_plexus_workbench/skills_api.py" = ["B008"]
+"src/eugene_plexus_workbench/team_api.py" = ["B008"]
+# Sabotage anchors are exact source text, so a line is as long as the source it names.
+"scripts/check-media-sabotage.py" = ["E501"]
+"scripts/check-memory-sabotage.py" = ["E501"]
+"scripts/check-memory-page-sabotage.py" = ["E501"]
+"scripts/check-documents-sabotage.py" = ["E501"]
+"scripts/check-documents-page-sabotage.py" = ["E501"]
+"scripts/check-library-sabotage.py" = ["E501"]
+"scripts/check-library-page-sabotage.py" = ["E501"]
+"scripts/check-meaning-sabotage.py" = ["E501"]
+"scripts/check-meaning-page-sabotage.py" = ["E501"]
+"scripts/mr5-meaning-acceptance.py" = ["E501"]
+"scripts/mr6b-sorting-acceptance.py" = ["E501"]
+"scripts/check-mr6b-acceptance-sabotage.py" = ["E501"]
+"scripts/mr7-folders-acceptance.py" = ["E501"]
+"scripts/mr8-suggestions-acceptance.py" = ["E501"]
+"scripts/check-folders-sabotage.py" = ["E501"]
+"scripts/check-folders-page-sabotage.py" = ["E501"]
+"scripts/check-sorting-sabotage.py" = ["E501"]
+"scripts/check-sorting-page-sabotage.py" = ["E501"]
+
+# -----------------------------------------------------------------------------
+# Mypy
+# -----------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+disable_error_code = ["call-arg"]
+warn_unused_configs = true
+warn_unused_ignores = true
+warn_return_any = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+check_untyped_defs = true
+exclude = [
+    "src/eugene_plexus_workbench/_generated",
+]
+
+[[tool.mypy.overrides]]
+module = "eugene_plexus_workbench._generated.*"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["authlib.*", "jsonschema.*", "pypdfium2.*", "yaml"]
+ignore_missing_imports = true
+
+# -----------------------------------------------------------------------------
+# Pytest
+# -----------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"
