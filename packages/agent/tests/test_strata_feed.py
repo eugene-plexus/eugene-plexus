@@ -576,6 +576,7 @@ def test_qwen4_unsloth_ggufs_are_in_supported_models_and_prepare_fetches_shape(
     root, _server = _make_v0228_control(tmp_path)
     monkeypatch.setattr(strata_prepare, "detect_devices", lambda: snap(cuda(32, index=0)))
     monkeypatch.setattr(strata_prepare, "venv_python", lambda _root: Path(sys.executable))
+    monkeypatch.setattr(strata_prepare, "free_bytes", lambda _path: 200 * 10**9)
 
     ensured: list[str] = []
 
