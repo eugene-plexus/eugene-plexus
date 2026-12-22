@@ -45,13 +45,6 @@ gen/
 .DS_Store
 Thumbs.db
 
-# --- Local Claude state ---
-.claude/projects/
-.claude/settings.local.json
-
-# Project bootstrap notes — kept local; contains personal context.
-CLAUDE.md
-
 # --- Secrets / env ---
 .env
 .env.*
