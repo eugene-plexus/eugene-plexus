@@ -1,0 +1,248 @@
+---
+import { ArrowRight, Copy, Cpu, Globe, KeyRound, Lock, Radio, ShieldCheck, Terminal } from '@lucide/astro';
+
+interface ToolPreset {
+  id: string;
+  name: string;
+  door: string;
+  route: string;
+  keyLabel: string;
+  filename: string;
+  snippet: string;
+  note: string;
+}
+
+const presets: ToolPreset[] = [
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    door: 'Anthropic Messages API',
+    route: 'POST /v1/messages',
+    keyLabel: 'epk_claude_code',
+    filename: 'Shell environment',
+    snippet: `export ANTHROPIC_BASE_URL="http://localhost:8080"\nexport ANTHROPIC_AUTH_TOKEN="epk_claude_code_..."\nclaude --model role:coding`,
+    note: 'Routes tool calls and streaming responses through Eugene to local GPUs or cloud failover.',
+  },
+  {
+    id: 'codex',
+    name: 'Codex CLI',
+    door: 'OpenAI API',
+    route: 'POST /v1/responses',
+    keyLabel: 'epk_codex',
+    filename: '~/.codex/config.toml',
+    snippet: `model_provider = "eugene"\n[model_providers.eugene]\nbase_url = "http://localhost:8080/v1"\nenv_key = "EUGENE_API_KEY"`,
+    note: 'Keep one local address while switching between managed llama.cpp, vLLM, and cloud providers.',
+  },
+  {
+    id: 'gemini-cli',
+    name: 'Gemini CLI',
+    door: 'Native Gemini API',
+    route: 'POST /v1beta/models/{model}:streamGenerateContent',
+    keyLabel: 'epk_gemini_cli',
+    filename: 'Shell environment',
+    snippet: `export GOOGLE_GEMINI_BASE_URL="http://localhost:8080"\nexport GEMINI_API_KEY="epk_gemini_cli_..."\ngemini -m role:coding`,
+    note: 'Native Gemini generation, embeddings, and thinking levels translated cleanly to any backend.',
+  },
+  {
+    id: 'antigravity',
+    name: 'Antigravity',
+    door: 'Workbench MCP',
+    route: 'POST /mcp (Streamable HTTP)',
+    keyLabel: 'epk_antigravity',
+    filename: 'mcp_config.json',
+    snippet: `{\n  "mcpServers": {\n    "eugene-workbench": {\n      "serverUrl": "http://localhost:8090/mcp",\n      "headers": { "Authorization": "Bearer epk_..." }\n    }\n  }\n}`,
+    note: 'Connects Antigravity to your local Workbench memory, cited documents, and Job Site tools.',
+  },
+  {
+    id: 'open-webui',
+    name: 'Open WebUI',
+    door: 'OpenAI Chat API',
+    route: 'POST /v1/chat/completions',
+    keyLabel: 'epk_open_webui',
+    filename: 'Connection settings',
+    snippet: `API Base URL:  http://localhost:8080/v1\nAPI Key:       epk_open_webui_...\nModels:        Auto-discovered from Eugene`,
+    note: 'Every model across your machines, Ollama installs, and cloud keys shows up in one list.',
+  },
+  {
+    id: 'google-genai',
+    name: 'Google GenAI SDK',
+    door: 'Native Gemini API',
+    route: 'POST /v1beta/models/{model}:embedContent',
+    keyLabel: 'epk_genai_sdk',
+    filename: 'Python snippet',
+    snippet: `from google import genai\nclient = genai.Client(\n    api_key="epk_genai_sdk_...",\n    http_options={"base_url": "http://localhost:8080"},\n)`,
+    note: 'Use the standard Google GenAI SDK for chat, streaming, and embeddings on your own hardware.',
+  },
+];
+---
+
+<section class="section explorer-section" id="explorer" aria-labelledby="explorer-title">
+  <div class="container">
+    <div class="section-heading">
+      <p class="eyebrow"><span class="section-index">02 /</span> Interactive routing</p>
+      <h2 id="explorer-title">One address, every tool and backend</h2>
+      <p>Pick a tool and flip between auto-failover and local-only to see how Eugene Plexus translates protocols, protects keys, and routes across your hardware.</p>
+    </div>
+
+    <div class="explorer-frame" data-routing-explorer>
+      <div class="explorer-toolbar">
+        <div class="explorer-tabs" role="tablist" aria-label="Choose a client app">
+          {presets.map((preset, index) => (
+            <button
+              type="button"
+              role="tab"
+              class:list={['explorer-tab', index === 0 && 'is-active']}
+              id={`tab-${preset.id}`}
+              aria-selected={index === 0 ? 'true' : 'false'}
+              aria-controls={`panel-${preset.id}`}
+              data-tool-tab={preset.id}
+            >
+              <Terminal size={15} aria-hidden="true" />
+              <span>{preset.name}</span>
+            </button>
+          ))}
+        </div>
+
+        <div class="explorer-policy" role="group" aria-label="Routing policy">
+          <button type="button" class="policy-btn is-active" data-policy="failover" aria-pressed="true">
+            <Radio size={14} aria-hidden="true" /> Auto-failover
+          </button>
+          <button type="button" class="policy-btn" data-policy="local-only" aria-pressed="false">
+            <Lock size={14} aria-hidden="true" /> Local-only key
+          </button>
+        </div>
+      </div>
+
+      {presets.map((preset, index) => (
+        <div
+          class:list={['explorer-body', index !== 0 && 'is-hidden']}
+          role="tabpanel"
+          id={`panel-${preset.id}`}
+          aria-labelledby={`tab-${preset.id}`}
+          data-tool-panel={preset.id}
+        >
+          <div class="explorer-flow">
+            <div class="flow-card flow-client">
+              <span class="flow-label">Your app</span>
+              <h3>{preset.name}</h3>
+              <p class="flow-meta"><KeyRound size={14} aria-hidden="true" /> <code>{preset.keyLabel}</code> · revocable</p>
+            </div>
+
+            <div class="flow-connector" aria-hidden="true"><ArrowRight size={18} /></div>
+
+            <div class="flow-card flow-hub">
+              <span class="flow-label">Eugene Plexus</span>
+              <h3>{preset.door}</h3>
+              <p class="flow-meta"><code>{preset.route}</code></p>
+              <p class="flow-note">{preset.note}</p>
+            </div>
+
+            <div class="flow-connector" aria-hidden="true"><ArrowRight size={18} /></div>
+
+            <div class="flow-targets">
+              <div class="flow-card flow-local">
+                <div class="flow-target-head">
+                  <span class="flow-label"><Cpu size={13} aria-hidden="true" /> 1 · Primary (local)</span>
+                  <span class="flow-pill flow-pill-active">Active · cache-aware</span>
+                </div>
+                <p>Managed <code>llama.cpp</code>, <code>vLLM</code>, or existing <code>Ollama</code> / <code>LM Studio</code> on your GPU.</p>
+              </div>
+
+              <div class="flow-card flow-fallback" data-fallback-card>
+                <div class="flow-target-head">
+                  <span class="flow-label"><Globe size={13} aria-hidden="true" /> 2 · Overflow (optional)</span>
+                  <span class="flow-pill flow-pill-warm" data-fallback-status>Ready on failover</span>
+                </div>
+                <p data-fallback-copy>Automatic failover to your cloud BYOK keys (Gemini, OpenRouter) or CLI subscriptions if local GPUs are busy.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="explorer-code">
+            <div class="explorer-code-head">
+              <span>{preset.filename}</span>
+              <button type="button" class="copy-btn" data-copy-snippet={preset.snippet}>
+                <Copy size={14} aria-hidden="true" /> <span data-copy-label>Copy snippet</span>
+              </button>
+            </div>
+            <pre tabindex="0"><code>{preset.snippet}</code></pre>
+            <p class="explorer-code-foot"><ShieldCheck size={14} aria-hidden="true" /> Generated automatically per app key in the Eugene console.</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const root = document.querySelector('[data-routing-explorer]');
+  if (root) {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tool-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-tool-panel]'));
+    const policyBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-policy]'));
+    const fallbackCards = Array.from(root.querySelectorAll<HTMLElement>('[data-fallback-card]'));
+    const fallbackStatuses = Array.from(root.querySelectorAll<HTMLElement>('[data-fallback-status]'));
+    const fallbackCopies = Array.from(root.querySelectorAll<HTMLElement>('[data-fallback-copy]'));
+
+    const activateTool = (id: string) => {
+      for (const tab of tabs) {
+        const on = tab.dataset.toolTab === id;
+        tab.classList.toggle('is-active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      for (const panel of panels) {
+        panel.classList.toggle('is-hidden', panel.dataset.toolPanel !== id);
+      }
+    };
+
+    const setPolicy = (policy: string) => {
+      const localOnly = policy === 'local-only';
+      for (const btn of policyBtns) {
+        const on = btn.dataset.policy === policy;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      for (const card of fallbackCards) {
+        card.classList.toggle('is-blocked', localOnly);
+      }
+      for (const status of fallbackStatuses) {
+        status.textContent = localOnly ? 'Blocked by key policy' : 'Ready on failover';
+        status.classList.toggle('flow-pill-blocked', localOnly);
+        status.classList.toggle('flow-pill-warm', !localOnly);
+      }
+      for (const copy of fallbackCopies) {
+        copy.textContent = localOnly
+          ? 'Local-only key enforced: requests never leave your LAN or fall back to a cloud service.'
+          : 'Automatic failover to your cloud BYOK keys (Gemini, OpenRouter) or CLI subscriptions if local GPUs are busy.';
+      }
+    };
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.toolTab) activateTool(tab.dataset.toolTab);
+      });
+    }
+
+    for (const btn of policyBtns) {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.policy) setPolicy(btn.dataset.policy);
+      });
+    }
+
+    for (const copyBtn of root.querySelectorAll<HTMLButtonElement>('[data-copy-snippet]')) {
+      copyBtn.addEventListener('click', async () => {
+        const text = copyBtn.dataset.copySnippet ?? '';
+        const label = copyBtn.querySelector<HTMLElement>('[data-copy-label]');
+        try {
+          await navigator.clipboard.writeText(text);
+          if (label) {
+            label.textContent = 'Copied';
+            window.setTimeout(() => { label.textContent = 'Copy snippet'; }, 1600);
+          }
+        } catch {
+          if (label) label.textContent = 'Copy manually';
+        }
+      });
+    }
+  }
+</script>
