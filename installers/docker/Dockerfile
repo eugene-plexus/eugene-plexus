@@ -50,6 +50,8 @@ RUN if [ -n "$COMMIT_SHA" ]; then \
 # --- Stage 3: Slim runtime container ------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
+LABEL org.opencontainers.image.source="https://github.com/eugene-plexus/eugene-plexus"
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl libgomp1 \
  && rm -rf /var/lib/apt/lists/*
