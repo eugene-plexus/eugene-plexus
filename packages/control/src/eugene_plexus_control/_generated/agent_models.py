@@ -67,10 +67,6 @@ class ServingMeasurementPreflight(BaseModel):
     )
 
 
-class ErrorCauses(RootModel[int]):
-    root: int = Field(..., ge=1)
-
-
 class ServingLevel(BaseModel):
     """
     One tested number of people, including all requests begun in its
@@ -97,7 +93,7 @@ class ServingLevel(BaseModel):
         ge=0,
     )
     errors: int = Field(..., ge=0)
-    errorCauses: dict[str, ErrorCauses] = Field(
+    errorCauses: dict[str, int] = Field(
         ...,
         description="Counts by observed cause, including the engine or gateway's error words.",
     )
@@ -876,12 +872,20 @@ class BackendKind(StrEnum):
     embeddings, images, Veo video, speech and transcription, translated
     both ways, with each model's capabilities from Google's own listing.
 
+    `agy_cli` and `gemini_cli` shell out to the Antigravity CLI (`agy`)
+    and Gemini CLI (`gemini`) respectively (row 77), locked down to text
+    only with tools denied so an operator's Antigravity or Google
+    subscription becomes another backend beside `claude_code_cli` and
+    `codex_cli`.
+
     """
 
     anthropic_api = 'anthropic_api'
     openai_api = 'openai_api'
     claude_code_cli = 'claude_code_cli'
     codex_cli = 'codex_cli'
+    agy_cli = 'agy_cli'
+    gemini_cli = 'gemini_cli'
     openai_compat_http = 'openai_compat_http'
     systemone_http = 'systemone_http'
     elevenlabs_http = 'elevenlabs_http'
@@ -996,6 +1000,17 @@ class EngineKind(StrEnum):
     posture Eugene wants: the gateway is the authenticated front
     door.
 
+    `sd_cpp` ("stable-diffusion.cpp", row 67a) drives upstream
+    `sd-server` and loads image models: a GGUF or a single-file
+    safetensors whose task is `image_generation`, with its companion
+    files (VAE, text encoders) named one by one on the command line
+    (`RuntimeSpec.slots`) and LoRAs applied per request
+    (`RuntimeSpec.loras`). Like vLLM it loads before it binds its
+    port, so alive-and-refusing is `loading`. It runs one generation
+    at a time. Eugene never points it at a Library folder to scan
+    (`--model-dir`) and never lets it download (`--autodl`): the
+    Library is the home of every model file.
+
     `llama_cpp` drives upstream `llama-server` and loads GGUF.
     `vllm` drives upstream `vllm serve` and loads safetensors.
     `mlx` drives upstream `mlx_lm.server` and loads MLX-format
@@ -1035,6 +1050,7 @@ class EngineKind(StrEnum):
     mlx = 'mlx'
     kev = 'kev'
     strata = 'strata'
+    sd_cpp = 'sd_cpp'
 
 
 class ModelFormat(StrEnum):
@@ -1087,6 +1103,79 @@ class ModelFormat(StrEnum):
     safetensors = 'safetensors'
     kev_checkpoint = 'kev_checkpoint'
     prepared = 'prepared'
+
+
+class ModelTask(StrEnum):
+    """
+    What a model does, for eligibility (row 67a). A model meets an
+    engine's requirement only when the tasks agree, so vLLM does not
+    claim a diffusion safetensors and llama.cpp does not claim a
+    diffusion GGUF. Absent means `text`, on a model, a candidate and a
+    requirement alike, so every model and engine from before row 67a
+    keeps its answer. Room is left for `text_to_speech` and
+    `speech_to_text` (row 67b).
+
+    * `text` — a language model: chat, completion, embeddings,
+      reranking, decisions.
+    * `image_generation` — a diffusion model that makes images from a
+      prompt (and edits them, where its engine says so).
+
+    """
+
+    text = 'text'
+    image_generation = 'image_generation'
+
+
+class LoraStackEntry(BaseModel):
+    """
+    One LoRA in an ordered stack (row 67a, Troy 2026-12-08: several at
+    once, each with its own weight). The same shape on a profile
+    (`ModelProfileSpec.loras`) and a runtime (`RuntimeSpec.loras`), so
+    composing one into the other is a copy.
+
+    """
+
+    path: str = Field(
+        ...,
+        description='The LoRA file, as the library spells it (`LibraryModel.path` of\nan item whose `kind` is `lora`). A node resolves it to its own\nspelling at every spawn.\n',
+        min_length=1,
+    )
+    weight: float | None = Field(
+        1.0,
+        description='How strongly it applies, as the engine takes it: 1.0 is full\nstrength, 0 is none, and a negative weight is allowed.\n',
+    )
+
+
+class AdapterEntry(BaseModel):
+    """
+    One LoRA adapter a language model's runtime holds beside its base
+    (row 61). Unlike an image model's LoRA stack (`LoraStackEntry`),
+    an adapter is not applied to every request: the engine loads it
+    and applies it only to a request for `<model alias>:<name>`. A
+    request for the model's own alias gets the base model alone. The
+    same shape on a profile (`ModelProfileSpec.adapters`) and a
+    runtime (`RuntimeSpec.adapters`), so composing one into the other
+    is a copy.
+
+    """
+
+    name: str = Field(
+        ...,
+        description="What a client adds to the model's alias to ask for this\nadapter: `<alias>:<name>` on `GET /v1/models`. Unique within\none profile or runtime. No `:` or `/`, so the joined id reads\none way.\n",
+        max_length=64,
+        min_length=1,
+        pattern='^[A-Za-z0-9][A-Za-z0-9._-]*$',
+    )
+    path: str = Field(
+        ...,
+        description='The adapter, as the library spells it (`LibraryModel.path` of\nan item whose `kind` is `lora` and whose `lora.task` is\n`text`): a GGUF adapter file for llama.cpp, an adapter folder\n(`adapter_config.json`) for vLLM. A node resolves it to its\nown spelling at every spawn.\n',
+        min_length=1,
+    )
+    rank: int | None = Field(
+        None,
+        description="The adapter's rank, as the library read it\n(`LoraDetail.rank`). vLLM must be told the largest rank it\nwill load (`--max-lora-rank`); llama.cpp reads it from the\nfile and ignores this.\n",
+        ge=1,
+    )
 
 
 class MlxQuantizationRule(StrEnum):
@@ -1345,17 +1434,71 @@ class SupportedModel(BaseModel):
     )
 
 
-class EngineModelList(BaseModel):
+class EngineRecipeSlot(BaseModel):
     """
-    One engine's `supportedModels`, as a caller sends it to the
-    library's search (`CatalogueSearchRequest.engines`): the console the
-    picked node's, as it sends that node's `accepts` to the judge, so the
-    library calls no agent.
+    One part a recipe loads, as the engine declares it (row 67a-2).
+    """
+
+    id: str = Field(
+        ...,
+        description="The engine's slot id (`diffusion_model`, `vae`, `llm`, `t5xxl`, ...), the keys of `ImageSlotFiles`.",
+        min_length=1,
+    )
+    required: bool | None = Field(
+        False, description='The model does not start without a file in this slot.'
+    )
+    label: str | None = Field(
+        None,
+        description='The engine\'s own words for the part, when it gives some ("Qwen 3 Text Encoder").',
+    )
+
+
+class EngineRecipe(BaseModel):
+    """
+    One model-loading recipe an engine declares (row 67a-2):
+    stable-diffusion.cpp's built-in `examples/server/recipes/*.json`,
+    the engine's own statement of which parts a model family needs.
+    Upstream data, read from the installed build's source at its tag;
+    never a list Eugene keeps. The library uses it to name an image
+    model's missing parts before a download, and links a hub repo to it
+    by the repo's `base_model` (`repoId`).
 
     """
 
-    engine: EngineKind
-    models: list[SupportedModel]
+    id: str = Field(
+        ...,
+        description="The recipe's own id (`flux1-dev`, `z-image-turbo`).",
+        min_length=1,
+    )
+    name: str = Field(..., description='Its own display name.')
+    description: str | None = None
+    modelUrl: str | None = Field(
+        None, description="The publisher's model page the recipe names (`model_url`)."
+    )
+    repoId: str | None = Field(
+        None,
+        description='The hub repo `modelUrl` names (`black-forest-labs/FLUX.1-dev`),\nwhen it names one: the repo a quantized or repacked model names\nas its `base_model`.\n',
+    )
+    slots: list[EngineRecipeSlot]
+    requiredAny: list[list[str]] | None = Field(
+        None,
+        description='Groups of slot ids of which at least one must be filled\n(`[["vae", "tae"]]`).\n',
+    )
+    features: list[str] | None = Field(
+        None,
+        description="The engine's feature names for the recipe (`ref_images` for an edit model).",
+    )
+    sizeMultiple: int | None = Field(
+        None, description='Width and height step, when the recipe sets one.', ge=1
+    )
+    defaults: dict[str, Any] | None = Field(
+        None,
+        description="The recipe's generation defaults, as the engine spells them (`steps`, `cfg_scale`, ...).",
+    )
+    build: str | None = Field(
+        None,
+        description='The engine build the recipe was read from (`master-1206-baf0da0`).',
+    )
 
 
 class EligibilityCandidate(BaseModel):
@@ -1381,6 +1524,10 @@ class EligibilityCandidate(BaseModel):
         description="The caller's handle for it, echoed as `ModelEligibility.modelId`.\nOpaque; unique within one request.\n",
     )
     format: ModelFormat
+    task: ModelTask | None = Field(
+        None,
+        description='What the model does (row 67a). Absent: `text`, as on a library\nmodel.\n',
+    )
     architecture: str | None = Field(
         None,
         description="GGUF's `general.architecture`, as the hub read it from the\nrepo's GGUF, or a safetensors folder's `architectures[0]`, from\nits remote `config.json`.\n",
@@ -1471,12 +1618,24 @@ class FitModelKind(StrEnum):
     * `engine_table`: the engine's own table of what each model it runs
       needs, applied to this node by its adapter (`EngineFitModel.table`):
       Strata's setup's RAM figures and its low-RAM and RAM-budget modes.
+    * `image` (stable-diffusion.cpp, row 67a): the diffusion weights,
+      every companion file the model loads (VAE, text encoders, as
+      `LibraryModel.sizeBytes` sums them), a compute term that grows
+      with width x height x batch, and an overhead allowance, against
+      the cards' free memory. The constants are estimates, named in
+      the library and marked `approximate`, until a GPU measurement
+      replaces them. No context: `FitQuestion.contextLength` is
+      ignored and `EngineFit.contextLength` absent. A wrong estimate
+      does not become an out-of-memory failure, because the agent
+      starts the engine with a memory budget (`--max-vram`) and the
+      engine moves what does not fit to system memory.
 
     """
 
     spill = 'spill'
     reserved_share = 'reserved_share'
     engine_table = 'engine_table'
+    image = 'image'
 
 
 class FitQuestion(BaseModel):
@@ -1509,6 +1668,19 @@ class FitQuestion(BaseModel):
     unifiedMemory: bool | None = Field(
         None,
         description='One pool shared with system memory (`MemoryBudget.unifiedMemory`).',
+    )
+    width: int | None = Field(
+        None,
+        description='`image` fit only: the image width in pixels. Absent: 1024.',
+        ge=1,
+    )
+    height: int | None = Field(
+        None,
+        description='`image` fit only: the image height in pixels. Absent: 1024.',
+        ge=1,
+    )
+    batch: int | None = Field(
+        None, description='`image` fit only: images made at once. Absent: 1.', ge=1
     )
 
 
@@ -3479,24 +3651,8 @@ class Purpose(StrEnum):
     metrics = 'metrics'
 
 
-class RoleRouting1Item(RootModel[str]):
+class RoleRoutingItem(RootModel[str]):
     root: str = Field(..., max_length=256, min_length=1)
-
-
-class RoleRouting1(RootModel[list[RoleRouting1Item]]):
-    root: list[RoleRouting1Item] = Field(..., max_length=16, min_length=1)
-
-
-class RoleRouting(RootModel[dict[str, RoleRouting1]]):
-    """
-    Row 37: for each model role, the models a person's requests for
-    `role:<role>` try, in order. A role not named here uses the
-    install's slot (`modelSlots`). The keys are `ModelRole` values
-    (`components/common.yaml`); a root refuses any other.
-
-    """
-
-    root: dict[str, RoleRouting1] = Field(..., max_length=16)
 
 
 class ModelGroup(BaseModel):
@@ -3808,19 +3964,22 @@ class EngineRollout(BaseModel):
 class Policy(StrEnum):
     """
     Whether this engine is one we install at all. A property of
-    the engine, not of this host.
+    the engine and the operating system, not of this machine's
+    cards.
 
     * `managed` — we fetch, verify and retain builds of it.
       llama.cpp, which ships prebuilt release assets with
-      per-asset digests.
+      per-asset digests. vLLM on Linux (row 73): Eugene fetches
+      the `uv` this release pins (checked against its pinned
+      SHA-256), makes a private Python environment with uv's own
+      Python, and installs the vLLM version this release pins
+      into it.
     * `manual` — the operator installs it and we discover what
-      they installed. vLLM, whose unit of installation is a
-      Python environment: an interpreter of a version we do not
-      control (specifically 3.12 for the ROCm and Intel wheels),
-      several GB per retained copy, three of six targets on a
-      non-default package index, Apple silicon served by a
-      separate project entirely, and no single digest that
-      verifies the result. Decided 2026-09-09.
+      they installed. vLLM everywhere but Linux: it has no
+      Windows build (the official container, row 42, is the way
+      there) and Apple silicon is served by a separate project.
+      Nor Eugene inside a container: it has no compiler and no
+      GPU libraries of its own.
 
     Separate from `installable` because the two answer different
     questions and the UI renders them differently.
@@ -3971,11 +4130,15 @@ class HostAccelerator(BaseModel):
 class EngineInstallRequest(BaseModel):
     version: str | None = Field(
         None,
-        description='A specific upstream build to install. Omit for the newest.\nPresent so an operator who found a regression can pin the\nbuild that worked, which is the whole reason we record the\nversion rather than just "installed".\n',
+        description='A specific upstream build to install. Omit for the newest.\nPresent so an operator who found a regression can pin the\nbuild that worked, which is the whole reason we record the\nversion rather than just "installed".\n\nFor vLLM (row 73) a vLLM release such as `0.35.0`; omit it\nfor the version this release pins. Only a plain release\nnumber is accepted (digits and dots, with an optional\n`a`/`b`/`rc` or `.post` part): it becomes a package\nrequirement and a folder name, never a path or a URL.\n',
     )
     variant: str | None = Field(
         None,
-        description="Install this build variant instead of the one chosen for\nthis host, e.g. `win-sycl-x64` for an Intel Arc through\noneAPI rather than Vulkan, or `win-cpu-x64` to rule the GPU\nout while diagnosing. Omit it for the default, which is what\n`EngineAcquisition.variant` names. It must be one of\n`EngineAcquisition.alternatives` (a variant the release\npublishes for this operating system and CPU); anything else\nis a 422 that lists them.\n\nThis is the expert's way past a default chosen for hardware\nnobody on the project has run, which is most of it. It does\nnot change how this host's devices are reported: those\nfollow the default build, so a model is still scored against\nthe card the default would use.\n\n`container` (vLLM, row 42) pulls `EngineDescriptor.container.image`\nwith Docker or Podman instead: 422 when no container runtime can\nbe used here, naming why.\n",
+        description="Install this build variant instead of the one chosen for\nthis host, e.g. `win-sycl-x64` for an Intel Arc through\noneAPI rather than Vulkan, or `win-cpu-x64` to rule the GPU\nout while diagnosing. Omit it for the default, which is what\n`EngineAcquisition.variant` names. It must be one of\n`EngineAcquisition.alternatives` (a variant the release\npublishes for this operating system and CPU); anything else\nis a 422 that lists them.\n\nThis is the expert's way past a default chosen for hardware\nnobody on the project has run, which is most of it. It does\nnot change how this host's devices are reported: those\nfollow the default build, so a model is still scored against\nthe card the default would use.\n\n`container` (vLLM, row 42) pulls `EngineDescriptor.container.image`\nwith Docker or Podman instead: 422 when no container runtime can\nbe used here, naming why. `managed` (vLLM, row 73; the default\non Linux) installs vLLM into a private Python environment:\n422 on another operating system, and when no C compiler is\nset or found (`EngineAcquisition.cCompiler`, `cCompiler`).\n",
+    )
+    cCompiler: str | None = Field(
+        None,
+        description="Row 73, vLLM only: the C compiler to record as the agent's\n`vllmCCompiler` before the install starts, as an absolute path\nto a program that exists. Omit it to keep `vllmCCompiler`, or\nwhen it is unset, to take the one found on PATH. Only the\nowner may set it: it is a program the engine runs.\n",
     )
 
 
@@ -4249,6 +4412,28 @@ class FrameworkAccelerator(StrEnum):
     unknown = 'unknown'
 
 
+class RuntimeAdapter(BaseModel):
+    """
+    One declared LoRA adapter of a runtime (`AdapterEntry`), with
+    what the running engine reports of it (row 61). Read back when
+    the runtime becomes ready: `GET /lora-adapters` on llama-server,
+    `GET /v1/models` on vLLM.
+
+    """
+
+    name: str
+    path: str
+    rank: int | None = None
+    loaded: bool | None = Field(
+        None,
+        description='True when the running engine lists this adapter; false when it\nruns without it. Absent when no process runs, or the engine\ncould not be asked.\n',
+    )
+    engineId: int | None = Field(
+        None,
+        description="llama-server's id for the adapter (its index in\n`/lora-adapters`), which a request names to apply it. Absent\nfor vLLM, which takes the adapter's name.\n",
+    )
+
+
 class RuntimeProfile(BaseModel):
     """
     The library profile this runtime was launched from, as the
@@ -4300,6 +4485,11 @@ class RuntimeMode(StrEnum):
       refuses a longer input. `extraArgs` still come last.
     * `reranking` — llama.cpp gets `--reranking` (it sets the
       pooling itself) and the same four defaults.
+    * `image` — an image model (row 67a), started by `sd_cpp`. Its
+      companion driver lists the `image` surface and nothing else, so
+      the gateway's image doors route to it. An `sd_cpp` runtime is
+      `image` whatever it declares (`auto` resolves to it); no other
+      engine accepts it.
 
     **Measured on b10948 and b11552 (2026-10-11):** a model started
     without these flags answers neither `POST /v1/embeddings` (501)
@@ -4315,6 +4505,7 @@ class RuntimeMode(StrEnum):
     chat = 'chat'
     embedding = 'embedding'
     reranking = 'reranking'
+    image = 'image'
 
 
 class LastDevice(RootModel[str]):
@@ -5315,10 +5506,6 @@ class Arg(RootModel[str]):
     root: str = Field(..., max_length=512)
 
 
-class Environment(RootModel[str]):
-    root: str = Field(..., max_length=2048)
-
-
 class UpdateBackupItem(RootModel[str]):
     root: str = Field(..., max_length=512, min_length=1)
 
@@ -6147,6 +6334,10 @@ class ModelRequirement(BaseModel):
     """
 
     format: ModelFormat
+    task: ModelTask | None = Field(
+        None,
+        description="The model's task must be this one (row 67a). Unlike the other\nfields, absent means `text`, not any: an engine from before\nimage models loads language models only, and must not claim a\ndiffusion file of a format it reads.\n",
+    )
     architectures: list[str] | None = Field(
         None,
         description="The model's `architecture` must be one of these: GGUF's\n`general.architecture`, or a safetensors folder's\n`architectures[0]`. Absent means any. Can be long: llama.cpp\ndeclares every architecture its installed build knows.\n",
@@ -6251,6 +6442,23 @@ class PreparedProvenance(BaseModel):
     files: list[PreparedFile] | None = Field(
         None,
         description="Every file the model is made of beside its source model and\nthis provenance file, the entry first, as the engine's adapter\nread them off its entry file: what is the model's own on disk.\nThe source model's files are its own model's, not listed.\n",
+    )
+
+
+class EngineModelList(BaseModel):
+    """
+    One engine's `supportedModels`, as a caller sends it to the
+    library's search (`CatalogueSearchRequest.engines`): the console the
+    picked node's, as it sends that node's `accepts` to the judge, so the
+    library calls no agent.
+
+    """
+
+    engine: EngineKind
+    models: list[SupportedModel]
+    recipes: list[EngineRecipe] | None = Field(
+        None,
+        description="The engine's recipes (`EngineDescriptor.recipes`, row 67a-2),\nfor the library's companion plan\n(`POST /v1/catalogue/companions`). Absent: none known.\n",
     )
 
 
@@ -6818,9 +7026,11 @@ class ClientAdmissionResult(BaseModel):
         None,
         description="The verified person's queue band from their permission groups\n(row 70): the highest band any of their groups sets. Present only\nwhen the root verified a person (`personId`) and one of their\ngroups sets a band. Absent for a key with no person, a release, or\na person whose groups set none: the key's own band, or the\ninstall's default, applies. Never taken from the caller.\n",
     )
-    roleRouting: RoleRouting | None = Field(
+    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
         None,
         description="The verified person's routing by model role (row 37), from their\nactive group (`Person.activeGroup`). Present only when the root\nverified a person and that group routes at least one role. A\nrequest for `role:<role>` that this names tries these models in\norder, after the gateway drops every model outside the allowed\nset (`modelLimits` and the key's list); a role it does not name\nuses the install's slot. Absent: the\ninstall's routing for every role, as before row 37. Never taken\nfrom the caller.\n",
+        max_length=16,
+        min_length=1,
     )
     routingGroup: ModelGroup | None = Field(
         None,
@@ -6882,43 +7092,6 @@ class ClientKeyCreated(BaseModel):
     )
 
 
-class ManagedEngine(BaseModel):
-    """
-    A build this install fetched and owns, as opposed to one found on
-    PATH or pointed at by hand. Present only when we installed it.
-
-    """
-
-    version: str = Field(
-        ...,
-        description='The build **in use** (row 13): the one every runtime without a\n`heldRuntimes` entry starts from. Not the newest on disk: an\ninstall stages its build, and a rollout moves the runtimes.\nUpstream build identifier - for llama.cpp a `bNNNN` tag, not\na semver. Copied verbatim from the release, because the only\nuseful thing to do with it is compare it to what upstream\nhas.\n',
-    )
-    stagedVersion: str | None = Field(
-        None,
-        description='A build on disk that is not in use yet: installed, and waiting\nfor a rollout, or one a rollout kept (it could run none of the\nmodels here). Absent when there is none.\n',
-    )
-    heldRuntimes: list[HeldRuntime] | None = Field(
-        None,
-        description='Runtimes that start from another build than `version`, and\nwhy (R13-CHECK-2): a build that could not load a model,\ncrashed, or answered with an error is not used for it.\n',
-    )
-    binaryPath: str = Field(
-        ..., description='Absolute path to the executable inside the managed directory.'
-    )
-    variant: str = Field(
-        ...,
-        description='Which asset was chosen, e.g. `win-cuda-13.3-x64`. Recorded\nbecause it is the answer to "why is this slow" often enough\nto be worth surfacing: a host that fell back to a CPU build\nlooks identical from the outside otherwise.\n\nA `+vulkan` suffix (`win-cuda-13.4-x64+vulkan`, since\n2026-09-27) is that build with the Vulkan backend from the\nsame release added, so a second vendor\'s card can be used\nbeside an NVIDIA one in one process.\n',
-    )
-    installedAt: AwareDatetime | None = None
-    sizeBytes: int | None = Field(
-        None,
-        description='On-disk size of this build. A Windows CUDA install is roughly\nhalf a gigabyte unpacked and we retain two, so this is worth\nshowing before someone asks where their disk went.\n',
-    )
-    previousVersion: str | None = Field(
-        None,
-        description='The build that was in use before this one, kept so a rollout\ncan go back to it with no download ("Use b11719 again").\nRetention is the build in use, the previous one, one staged\nbuild and any build a runtime is held on: keeping every build\nis not viable at this size, and keeping only the newest leaves\na bad upgrade with no way back.\n',
-    )
-
-
 class EngineAcquisition(BaseModel):
     """
     Whether this host can be given a build of this engine, and which
@@ -6929,7 +7102,7 @@ class EngineAcquisition(BaseModel):
 
     policy: Policy | None = Field(
         None,
-        description='Whether this engine is one we install at all. A property of\nthe engine, not of this host.\n\n* `managed` — we fetch, verify and retain builds of it.\n  llama.cpp, which ships prebuilt release assets with\n  per-asset digests.\n* `manual` — the operator installs it and we discover what\n  they installed. vLLM, whose unit of installation is a\n  Python environment: an interpreter of a version we do not\n  control (specifically 3.12 for the ROCm and Intel wheels),\n  several GB per retained copy, three of six targets on a\n  non-default package index, Apple silicon served by a\n  separate project entirely, and no single digest that\n  verifies the result. Decided 2026-09-09.\n\nSeparate from `installable` because the two answer different\nquestions and the UI renders them differently.\n`installable: false` under `policy: managed` means *not on\nthis host* — there is a build, just not for this one, which\nis Linux + NVIDIA llama.cpp. `policy: manual` means *not by\nus, anywhere*, and the UI owes the operator instructions\n(`manualInstall`) rather than a disabled install button.\nInferring that difference from a false boolean would be\nguesswork.\n',
+        description="Whether this engine is one we install at all. A property of\nthe engine and the operating system, not of this machine's\ncards.\n\n* `managed` — we fetch, verify and retain builds of it.\n  llama.cpp, which ships prebuilt release assets with\n  per-asset digests. vLLM on Linux (row 73): Eugene fetches\n  the `uv` this release pins (checked against its pinned\n  SHA-256), makes a private Python environment with uv's own\n  Python, and installs the vLLM version this release pins\n  into it.\n* `manual` — the operator installs it and we discover what\n  they installed. vLLM everywhere but Linux: it has no\n  Windows build (the official container, row 42, is the way\n  there) and Apple silicon is served by a separate project.\n  Nor Eugene inside a container: it has no compiler and no\n  GPU libraries of its own.\n\nSeparate from `installable` because the two answer different\nquestions and the UI renders them differently.\n`installable: false` under `policy: managed` means *not on\nthis host* — there is a build, just not for this one, which\nis Linux + NVIDIA llama.cpp. `policy: manual` means *not by\nus, anywhere*, and the UI owes the operator instructions\n(`manualInstall`) rather than a disabled install button.\nInferring that difference from a false boolean would be\nguesswork.\n",
     )
     installable: bool = Field(
         ...,
@@ -6944,7 +7117,11 @@ class EngineAcquisition(BaseModel):
     )
     reason: str | None = Field(
         None,
-        description='Why not, when `installable: false`. Written for the operator,\nnaming the way forward - build from source, use a container,\nor point `binary` at an existing build. For a\n`policy: manual` engine the way forward is an install the\noperator performs, and `manualInstall` carries the command\nitself.\n',
+        description='Why not, when `installable: false`. Written for the operator,\nnaming the way forward - build from source, use a container,\nor point `binary` at an existing build. For a\n`policy: manual` engine the way forward is an install the\noperator performs, and `manualInstall` carries the command\nitself.\n\nWhen `installable: true`, a note about the build offered, or\nabsent (row 67a): stable-diffusion.cpp publishes no CUDA build\nfor Linux, so an NVIDIA card there is offered the Vulkan build,\nand this says so beside the offer.\n',
+    )
+    cCompiler: str | None = Field(
+        None,
+        description="Row 73: the C compiler vLLM is given (`CC` in each runtime's\nenvironment; Triton compiles at first use). The person\ninstalls a compiler with their own package manager and points\nEugene at it (Troy, 2026-12-11, call 73-C1): Eugene installs\nno compiler and names no package.\n\nThe agent's `vllmCCompiler` when it is set (the value in\neffect); otherwise the first of `cc`, `gcc` and `clang` this\nagent finds on its PATH, which an install records as\n`vllmCCompiler`. Absent when neither gives one: the Engines\npage then asks for the path, and an install is refused\n(422) until it names a program that exists. Present only\nfor vLLM on Linux.\n",
     )
     manualInstall: ManualInstall | None = Field(
         None,
@@ -7159,6 +7336,19 @@ class RuntimeSpec(BaseModel):
     binary: str | None = Field(
         None,
         description='Override the binary for this one runtime, ignoring whatever\nthe adapter discovered. For running one model on a custom\nbuild without disturbing the rest of the install.\n',
+    )
+    slots: dict[str, str] | None = Field(
+        None,
+        description="`sd_cpp` only (row 67a): the file for each part of the image\nmodel, by the engine's slot id, as the library spells it. The\nagent resolves each to this node's spelling at every spawn, as\nit does `modelPath`, and passes it with the engine's own flag\nfor that slot (`--vae`, `--llm`, `--t5xxl`, ...). `modelPath` is\nthe diffusion network (`--diffusion-model`) or a whole\ncheckpoint or diffusers folder (`-m`): a `diffusion_model` or\n`model` entry here says which (the library's automatic slots\ncarry one), its path is ignored, and without either the\nfile's own tensor names decide. Composed from the library\nmodel's automatic slots and the profile's choices;\n`extraArgs` still win, last.\n",
+        min_length=1,
+    )
+    loras: list[LoraStackEntry] | None = Field(
+        None,
+        description="`sd_cpp` only (row 67a): the LoRAs applied to every image this\nruntime makes, in order, each with its weight. Resolved to this\nnode's spelling at every spawn and handed to the companion\ndriver, which sends them with each request. Changing them\nrestarts nothing in the engine: they apply per request.\n",
+    )
+    adapters: list[AdapterEntry] | None = Field(
+        None,
+        description="`llama_cpp` and `vllm` only (row 61): LoRA adapters loaded\nbeside the model, each applied only to a request for\n`<modelAlias>:<name>`; a request for the alias alone gets the\nbase. Resolved to this node's spelling at every spawn, as\n`modelPath` is.\n\n* llama.cpp: `--lora <path>` for each, in order, and\n  `--lora-init-without-apply`. The companion driver names\n  every adapter `/lora-adapters` lists on each request, with\n  its scale: 1 for the one asked for, 0 for each other one\n  (`lora: [{id, scale}]`). A shorter list is not enough: the\n  engine keeps its own scale, 1, for an adapter a request\n  leaves out.\n* vLLM: `--enable-lora`, `--lora-modules <name>=<path>` for\n  each, `--max-loras` the count and `--max-lora-rank` the\n  largest `rank` given; the companion sends the adapter's\n  name as `model`.\n\nRefused at declaration on any other engine, or with two\nentries of one name. The companion driver lists each adapter\nthe engine holds as its own model, so the gateway routes a\nrequest for it only to runtimes that hold it. Changing them\nrestarts the engine.\n",
     )
     profile: RuntimeProfile | None = None
 
@@ -7623,12 +7813,11 @@ class AppManifest(BaseModel):
         description='Arguments after the entry, with the placeholders `environment`\ndescribes. Empty for an app that reads `EUGENE_PLEXUS_APP_*`.\n',
         max_length=32,
     )
-    environment: (
-        dict[constr(pattern=r'^[A-Za-z_][A-Za-z0-9_]{0,127}$'), Environment] | None
-    ) = Field(
-        None,
-        description="The app's own variables, for an app that is not ours and reads\nits settings from names of its own (C4). Each value is literal\ntext with placeholders filled in at every start:\n\n* `{bindHost}`, `{port}` — where to listen;\n* `{auxPort}` — a distinct, persisted auxiliary port from\n  8190-8289, reserved against all app ports and auxiliary ports;\n  Hindsight's named pg0 instance uses it;\n* `{dataDir}` — its private data directory;\n* `{gatewayUrl}` — the gateway, as `EUGENE_PLEXUS_APP_GATEWAY_URL`;\n* `{appUrl}` — the address the console opens it at;\n* `{oidcIssuer}`, `{oidcClientId}` — with `signIn`;\n* `{embeddingModel}`, `{rerankModel}` — the install's search\n  model and result sorter as the app's own key sees them (MR6):\n  the first model `GET /v1/models` lists, with that key, whose\n  `x_eugene_plexus.surfaces` include `embeddings` (or `rerank`)\n  and whose `x_eugene_plexus.locality` is `local`, the field\n  Workbench's own chooser reads. Never an outside model, nor\n  one whose locality is `unknown` or absent: documents would\n  leave the install unasked. (Until 2026-10-12 this said\n  `owned_by` is `local`; the gateway lists a runtime's model\n  with its driver's provider there, `openai_compat_custom`,\n  so that rule matched no local model.) A running one\n  (`x_eugene_plexus.ready_backends` above 0, or the field\n  absent) before one that is listed and stopped; a stopped one\n  is still chosen when it is all there is, and the start's\n  notes say it is not running, because an app that keeps what\n  its first start saw is better off with the install's model\n  than with its own default. Read by the launcher at every\n  start; when the gateway lists none, or does not answer\n  within a few seconds, the variable is left unset and the\n  notes say which. A change of model is not a change of\n  connection (`resetOnConnectionChange`): an app's stored\n  vectors belong to the model that made them;\n* `{imageModel}` — the first model the app's key lists with\n  the `image` surface. A local model comes before an external\n  one, and within each locality a running model comes before\n  a stopped one, using the same readiness fields as above.\n  A stopped local model therefore comes before a running\n  external model. An external, paid model is allowed when\n  there is no local image model: an image prompt goes there\n  only when a person asks for an image (OW-IMAGES,\n  2026-10-21). The key's `limits.localOnly` still applies:\n  the gateway refuses every cloud backend for such a key,\n  including fallback targets. When no eligible image model\n  is listed, or the listing fails, leave the variable unset\n  and say why in the start notes;\n* `{imageModelSet}` — `true` when `{imageModel}` has a value,\n  otherwise `false`, including when the listing fails;\n* `{memoryModel}` — the owner's explicit per-app\n  `settings.memoryModel` in `apps.yaml`, unset until chosen.\n  A manifest using it is refused a start while it is unset;\n  never omit it and let the app choose its own model;\n* `{linkSecret}` — the MCP link credential, only for a shipped\n  `provides: memory-server` entry, read in its launch account.\n  A missing credential refuses the provider's start with the\n  observed cause; never start an unprotected memory server;\n* `{databaseSecret}` — a URL-safe random database password,\n  generated in the launch account at the app's first start,\n  kept in an owner-only file in the app's data directory and\n  reused on subsequent starts. It is separate from\n  `{appSecret}` and `{linkSecret}`. If the launcher cannot\n  obtain it because its file is missing, unreadable or empty,\n  the start is refused with the observed cause; never use a\n  default password or leave the database variable unset.\n  Filled values never appear in `launch.json`, logs, service\n  definitions or API responses;\n* `{clientKey}`, `{oidcClientSecret}`, `{appSecret}` — secrets.\n  `{appSecret}` is a random value made at its first start and\n  kept in its data directory.\n\n**A manifest that names `{gatewayUrl}` is not started while\nthe gateway's address is unknown** (MR6, 2026-10-12). Every\nother placeholder except `{memoryModel}`, `{linkSecret}` and `{databaseSecret}`\nwith no value leaves its variable unset, but\nan app without the gateway's address uses its own default, and\nOpen WebUI's is `https://api.openai.com/v1`: documents and\nspeech would go there. The start is refused, naming why, and\nis tried again as any refused start is.\n\n**Secrets are filled in by the launcher inside the app's own\naccount**, from the files it is given, so they never appear in\nthe spec the agent writes, its logs or the service definition.\nThey are in the app's process environment, as a program that\nreads no files needs them. A name beginning `EUGENE_PLEXUS_` is\nrefused: those are ours.\n",
-        max_length=64,
+    environment: dict[constr(pattern=r'^[A-Za-z_][A-Za-z0-9_]{0,127}$'), str] | None = (
+        Field(
+            None,
+            description="The app's own variables, for an app that is not ours and reads\nits settings from names of its own (C4). Each value is literal\ntext with placeholders filled in at every start:\n\n* `{bindHost}`, `{port}` — where to listen;\n* `{auxPort}` — a distinct, persisted auxiliary port from\n  8190-8289, reserved against all app ports and auxiliary ports;\n  Hindsight's named pg0 instance uses it;\n* `{dataDir}` — its private data directory;\n* `{gatewayUrl}` — the gateway, as `EUGENE_PLEXUS_APP_GATEWAY_URL`;\n* `{appUrl}` — the address the console opens it at;\n* `{oidcIssuer}`, `{oidcClientId}` — with `signIn`;\n* `{embeddingModel}`, `{rerankModel}` — the install's search\n  model and result sorter as the app's own key sees them (MR6):\n  the first model `GET /v1/models` lists, with that key, whose\n  `x_eugene_plexus.surfaces` include `embeddings` (or `rerank`)\n  and whose `x_eugene_plexus.locality` is `local`, the field\n  Workbench's own chooser reads. Never an outside model, nor\n  one whose locality is `unknown` or absent: documents would\n  leave the install unasked. (Until 2026-10-12 this said\n  `owned_by` is `local`; the gateway lists a runtime's model\n  with its driver's provider there, `openai_compat_custom`,\n  so that rule matched no local model.) A running one\n  (`x_eugene_plexus.ready_backends` above 0, or the field\n  absent) before one that is listed and stopped; a stopped one\n  is still chosen when it is all there is, and the start's\n  notes say it is not running, because an app that keeps what\n  its first start saw is better off with the install's model\n  than with its own default. Read by the launcher at every\n  start; when the gateway lists none, or does not answer\n  within a few seconds, the variable is left unset and the\n  notes say which. A change of model is not a change of\n  connection (`resetOnConnectionChange`): an app's stored\n  vectors belong to the model that made them;\n* `{imageModel}` — the first model the app's key lists with\n  the `image` surface. A local model comes before an external\n  one, and within each locality a running model comes before\n  a stopped one, using the same readiness fields as above.\n  A stopped local model therefore comes before a running\n  external model. An external, paid model is allowed when\n  there is no local image model: an image prompt goes there\n  only when a person asks for an image (OW-IMAGES,\n  2026-10-21). The key's `limits.localOnly` still applies:\n  the gateway refuses every cloud backend for such a key,\n  including fallback targets. When no eligible image model\n  is listed, or the listing fails, leave the variable unset\n  and say why in the start notes;\n* `{imageModelSet}` — `true` when `{imageModel}` has a value,\n  otherwise `false`, including when the listing fails;\n* `{memoryModel}` — the owner's explicit per-app\n  `settings.memoryModel` in `apps.yaml`, unset until chosen.\n  A manifest using it is refused a start while it is unset;\n  never omit it and let the app choose its own model;\n* `{linkSecret}` — the MCP link credential, only for a shipped\n  `provides: memory-server` entry, read in its launch account.\n  A missing credential refuses the provider's start with the\n  observed cause; never start an unprotected memory server;\n* `{databaseSecret}` — a URL-safe random database password,\n  generated in the launch account at the app's first start,\n  kept in an owner-only file in the app's data directory and\n  reused on subsequent starts. It is separate from\n  `{appSecret}` and `{linkSecret}`. If the launcher cannot\n  obtain it because its file is missing, unreadable or empty,\n  the start is refused with the observed cause; never use a\n  default password or leave the database variable unset.\n  Filled values never appear in `launch.json`, logs, service\n  definitions or API responses;\n* `{clientKey}`, `{oidcClientSecret}`, `{appSecret}` — secrets.\n  `{appSecret}` is a random value made at its first start and\n  kept in its data directory.\n\n**A manifest that names `{gatewayUrl}` is not started while\nthe gateway's address is unknown** (MR6, 2026-10-12). Every\nother placeholder except `{memoryModel}`, `{linkSecret}` and `{databaseSecret}`\nwith no value leaves its variable unset, but\nan app without the gateway's address uses its own default, and\nOpen WebUI's is `https://api.openai.com/v1`: documents and\nspeech would go there. The start is refused, naming why, and\nis tried again as any refused start is.\n\n**Secrets are filled in by the launcher inside the app's own\naccount**, from the files it is given, so they never appear in\nthe spec the agent writes, its logs or the service definition.\nThey are in the app's process environment, as a program that\nreads no files needs them. A name beginning `EUGENE_PLEXUS_` is\nrefused: those are ours.\n",
+        )
     )
     healthPath: str | None = Field(
         '/healthz',
@@ -8298,6 +8487,47 @@ class ClientAdmissionRequest(BaseModel):
     )
 
 
+class ManagedEngine(BaseModel):
+    """
+    A build this install fetched and owns, as opposed to one found on
+    PATH or pointed at by hand. Present only when we installed it.
+
+    """
+
+    version: str = Field(
+        ...,
+        description='The build **in use** (row 13): the one every runtime without a\n`heldRuntimes` entry starts from. Not the newest on disk: an\ninstall stages its build, and a rollout moves the runtimes.\nUpstream build identifier - for llama.cpp a `bNNNN` tag, not\na semver. Copied verbatim from the release, because the only\nuseful thing to do with it is compare it to what upstream\nhas.\n',
+    )
+    stagedVersion: str | None = Field(
+        None,
+        description='A build on disk that is not in use yet: installed, and waiting\nfor a rollout, or one a rollout kept (it could run none of the\nmodels here). Absent when there is none.\n',
+    )
+    heldRuntimes: list[HeldRuntime] | None = Field(
+        None,
+        description='Runtimes that start from another build than `version`, and\nwhy (R13-CHECK-2): a build that could not load a model,\ncrashed, or answered with an error is not used for it.\n',
+    )
+    binaryPath: str = Field(
+        ..., description='Absolute path to the executable inside the managed directory.'
+    )
+    variant: str = Field(
+        ...,
+        description='Which asset was chosen, e.g. `win-cuda-13.3-x64`. Recorded\nbecause it is the answer to "why is this slow" often enough\nto be worth surfacing: a host that fell back to a CPU build\nlooks identical from the outside otherwise.\n\nA `+vulkan` suffix (`win-cuda-13.4-x64+vulkan`, since\n2026-09-27) is that build with the Vulkan backend from the\nsame release added, so a second vendor\'s card can be used\nbeside an NVIDIA one in one process.\n',
+    )
+    installedAt: AwareDatetime | None = None
+    sizeBytes: int | None = Field(
+        None,
+        description='On-disk size of this build. A Windows CUDA install is roughly\nhalf a gigabyte unpacked and we retain two, so this is worth\nshowing before someone asks where their disk went.\n',
+    )
+    previousVersion: str | None = Field(
+        None,
+        description='The build that was in use before this one, kept so a rollout\ncan go back to it with no download ("Use b11719 again").\nRetention is the build in use, the previous one, one staged\nbuild and any build a runtime is held on: keeping every build\nis not viable at this size, and keeping only the newest leaves\na bad upgrade with no way back.\n\nvLLM (row 73) keeps fewer, because each copy is 10 to 15 GB:\nthe version in use and one other, the previous version or a\nnew one waiting for its update. With the agent\'s\n`vllmKeepPrevious` off, only the version in use is kept once\nan update moves to a new one.\n',
+    )
+    python: PythonEngine | None = Field(
+        None,
+        description='Row 73: the private Python environment of a Python engine\nEugene installed (vLLM), as recorded when it was installed:\nthe Python, vLLM and PyTorch versions, and what that PyTorch\nwas built for. Absent for an engine installed from release\narchives.\n',
+    )
+
+
 class Runtime(BaseModel):
     """
     Combined declarative + operational view of one engine process.
@@ -8350,6 +8580,12 @@ class Runtime(BaseModel):
     env: dict[str, str] | None = None
     workingDirectory: str | None = None
     binary: str | None = None
+    slots: dict[str, str] | None = Field(None, min_length=1)
+    loras: list[LoraStackEntry] | None = None
+    adapters: list[RuntimeAdapter] | None = Field(
+        None,
+        description='As declared (`RuntimeSpec.adapters`), each with what the\nrunning engine reports of it (row 61).\n',
+    )
     profile: RuntimeProfile | None = None
     driver: str | None = Field(
         None,
@@ -8694,6 +8930,10 @@ class EngineDescriptor(BaseModel):
     supportedModels: list[SupportedModel] | None = Field(
         None,
         description="The models this adapter publishes as supported (LS4,\nlibrary-sources-and-engines.md §4.4): each names its files on a\nhub at a pinned revision, and the preparation they need. A\nproperty of the adapter, not of this host: listed whether or\nnot the engine is installed, so Discover can show what an\nengine would run before it is. Read off the engine's own setup\nat the version the adapter pins (Strata v0.1.39: nine choices).\nEmpty for an engine that loads whatever its requirements\naccept. The console sends it to the library's search\n(`POST /v1/catalogue/search`), which lists it as a source.\n",
+    )
+    recipes: list[EngineRecipe] | None = Field(
+        None,
+        description="The model recipes the installed build declares (row 67a-2):\nstable-diffusion.cpp's built-in recipes, read from upstream's\nsource at the installed build's tag the first time the build is\nseen, in the background, and kept beside the engine's builds.\nNever shipped with Eugene: empty until the build's own recipes\nare in hand, and empty when the engine is not installed or its\nbuild has no tag. The console sends them with the engine's\n`supportedModels` (`EngineModelList.recipes`), so the library\ncan name an image model's parts before a download.\n",
     )
     fit: EngineFitModel | None = Field(
         None,

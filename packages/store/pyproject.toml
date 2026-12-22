@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eugene-plexus-store"
-version = "0.1.0"
+version = "0.7.6"
 description = "The store for Eugene Plexus: what the gateway's OpenAI- and Anthropic-compatible doors keep for people (files and uploads first), each object with one owner and an end."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -28,6 +28,7 @@ classifiers = [
 # component is installed into the agent's environment, which is what
 # the supervisor spawns it with.
 dependencies = [
+    "eugene-plexus-common>=0.7.6",
     "fastapi>=0.115,<1",
     "httpx>=0.27,<1",
     "uvicorn[standard]>=0.32,<1",
@@ -39,12 +40,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest==9.1.1",
-    "pytest-asyncio==1.4.0",
-    "ruff==0.16.7",
-    "mypy==2.3.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.16.7",
+    "mypy>=2.3.1",
     "types-pyyaml>=6,<7",
-    "datamodel-code-generator==0.80.0",
+    "datamodel-code-generator>=0.57.0",
 ]
 
 [project.scripts]
@@ -52,8 +53,8 @@ eugene-plexus-store = "eugene_plexus_store.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/eugene-plexus"
-Repository = "https://github.com/eugene-plexus/store"
-Specs = "https://github.com/eugene-plexus/specs"
+Repository = "https://github.com/eugene-plexus/eugene-plexus"
+Specs = "https://github.com/eugene-plexus/eugene-plexus/tree/main/contracts/openapi"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eugene_plexus_store"]
@@ -117,3 +118,4 @@ ignore_errors = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"

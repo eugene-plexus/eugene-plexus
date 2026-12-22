@@ -619,10 +619,6 @@ class ModelTask(StrEnum):
     image_generation = 'image_generation'
 
 
-class ImageSlotFiles1(RootModel[str]):
-    root: str = Field(..., min_length=1)
-
-
 class LoraStackEntry(BaseModel):
     """
     One LoRA in an ordered stack (row 67a, Troy 2026-12-08: several at
@@ -4247,7 +4243,7 @@ class ModelProfile(BaseModel):
     flags: dict[str, Any] | None = None
     extraArgs: list[str] | None = None
     env: dict[str, str] | None = None
-    slots: dict[str, ImageSlotFiles1] | None = None
+    slots: dict[str, str] | None = Field(None, min_length=1)
     loras: list[LoraStackEntry] | None = None
     adapters: list[AdapterEntry] | None = None
     notes: str | None = None
@@ -5013,9 +5009,10 @@ class ModelProfileSpec(BaseModel):
         None,
         description='Extra environment for the engine process. This is where\n`CUDA_VISIBLE_DEVICES` goes, and therefore where the\ntwo-replicas-on-two-GPUs case comes from: the same profile\ntwice with a different device pinned. It is also the\nstrongest argument for profiles being plural.\n',
     )
-    slots: dict[str, ImageSlotFiles1] | None = Field(
+    slots: dict[str, str] | None = Field(
         None,
         description='For an image model (row 67a): the file the person chose for each\nslot, over the automatic one (`ImageModelDetail.slots`). A slot\nnot named keeps the automatic file. Several profiles of one\nmodel are several combinations ("FLUX klein + my VAE"). Copied\nonto `RuntimeSpec.slots` with the automatic files filled in.\nStored, not validated: the engine checks a combination when it\nloads, and its refusal is shown.\n',
+        min_length=1,
     )
     loras: list[LoraStackEntry] | None = Field(
         None,

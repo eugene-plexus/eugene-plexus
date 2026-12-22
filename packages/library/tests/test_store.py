@@ -460,7 +460,7 @@ def test_a_profile_keeps_its_slots_and_lora_stack(tmp_path: Path) -> None:
     second = StateStore(path)
     second.load()
     [stored] = second.list_profiles(identifier)
-    assert {k: v.root for k, v in (stored.slots or {}).items()} == {
+    assert dict(stored.slots or {}) == {
         "vae": "/lib/my-vae.safetensors",
         "llm": "/lib/qwen3-4b.gguf",
     }

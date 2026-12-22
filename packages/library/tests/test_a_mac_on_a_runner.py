@@ -63,13 +63,9 @@ def test_metal_is_not_asked_off_a_mac() -> None:
 
 
 def test_gpu_probe_is_the_agents_file_byte_for_byte() -> None:
-    agent = (
-        Path(__file__).resolve().parents[2] / "agent/src/eugene_plexus_agent/engines/gpu_probe.py"
-    )
-    if not agent.is_file():
-        pytest.skip("no agent checkout beside this one")
-    ours = Path(gpu_probe.__file__).read_bytes().replace(b"\r\n", b"\n")
-    assert ours == agent.read_bytes().replace(b"\r\n", b"\n")
+    import eugene_plexus_common.gpu_probe as common_gpu_probe
+
+    assert gpu_probe is common_gpu_probe
 
 
 # --------------------------------------------------------------------------- #

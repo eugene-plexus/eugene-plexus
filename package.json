@@ -1,0 +1,24 @@
+{
+  "name": "eugene-plexus-monorepo",
+  "version": "0.7.6",
+  "private": true,
+  "description": "Frontend build and test orchestration for Eugene Plexus (ui, workbench/web, website).",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "codegen:ui": "npm --prefix packages/ui run codegen",
+    "build:ui": "npm --prefix packages/ui run build:python",
+    "build:workbench": "npm --prefix packages/workbench/web run build",
+    "build:website": "npm --prefix website run build",
+    "build": "npm run build:ui && npm run build:workbench && npm run build:website",
+    "typecheck:ui": "npm --prefix packages/ui run typecheck",
+    "typecheck:workbench": "npm --prefix packages/workbench/web run typecheck",
+    "typecheck:website": "npm --prefix website run check",
+    "typecheck": "npm run typecheck:ui && npm run typecheck:workbench && npm run typecheck:website",
+    "test:ui": "npm --prefix packages/ui test",
+    "test:workbench": "npm --prefix packages/workbench/web test",
+    "test:website": "npm --prefix website test"
+  }
+}

@@ -13,7 +13,7 @@ def test_run_protocol_matches_the_vendored_contract():
     app.include_router(router)
     actual = app.openapi()
     canonical = json.loads(
-        (Path(__file__).resolve().parents[1] / "contracts/run-operations.json").read_text(
+        (Path(__file__).resolve().parents[3] / "contracts/openapi/run-operations.json").read_text(
             encoding="utf-8"
         )
     )

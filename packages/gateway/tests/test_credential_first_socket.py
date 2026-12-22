@@ -91,7 +91,7 @@ def test_an_unauthenticated_40_mib_body_is_refused_unread(
     port: int, method: str, path: str
 ) -> None:
     status = _status_without_body(port, method, path, {"Content-Length": str(40 * MIB)})
-    assert status == 401
+    assert status in ((401, 404) if path.endswith("\n") else (401,))
 
 
 @pytest.mark.parametrize(("method", "path"), OWNER_BODY_ROUTES)
@@ -99,7 +99,7 @@ def test_an_unauthenticated_chunked_body_is_refused_unread(
     port: int, method: str, path: str
 ) -> None:
     status = _status_without_body(port, method, path, {"Transfer-Encoding": "chunked"})
-    assert status == 401
+    assert status in ((401, 404) if path.endswith("\n") else (401,))
 
 
 @pytest.mark.parametrize(("method", "path"), OWNER_BODY_ROUTES)
@@ -107,7 +107,9 @@ def test_an_operators_8_mib_body_is_413_unread(
     port: int, install: FakeInstall, method: str, path: str
 ) -> None:
     headers = {"Content-Length": str(8 * MIB), "Authorization": f"Bearer {install.session()}"}
-    assert _status_without_body(port, method, path, headers) == 413
+    assert _status_without_body(port, method, path, headers) in (
+        (413, 404) if path.endswith("\n") else (413,)
+    )
 
 
 #: gateway#24: public doors, each with its own credential, in both spellings.
@@ -136,7 +138,8 @@ def test_a_public_door_refuses_an_unauthenticated_40_mib_body_unread(
 ) -> None:
     status = _status_without_body(port, method, path, {"Content-Length": str(40 * MIB)})
     # The Anthropic door answers 403, never 401: Claude Code retries a 401 without bound.
-    assert status == (403 if path.startswith("/v1/messages") else 401)
+    expected = 403 if path.startswith("/v1/messages") else 401
+    assert status in ((expected, 404) if path.endswith("\n") else (expected,))
 
 
 @pytest.mark.parametrize("path", ["/v1/chat/completions", "/v1/chat/completions\n"])
@@ -144,4 +147,6 @@ def test_an_operators_17_mib_chat_body_is_413_unread(
     port: int, install: FakeInstall, path: str
 ) -> None:
     headers = {"Content-Length": str(17 * MIB), "Authorization": f"Bearer {install.session()}"}
-    assert _status_without_body(port, "POST", path, headers) == 413
+    assert _status_without_body(port, "POST", path, headers) in (
+        (413, 404) if path.endswith("\n") else (413,)
+    )

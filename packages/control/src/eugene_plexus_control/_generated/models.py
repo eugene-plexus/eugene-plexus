@@ -596,10 +596,6 @@ class Word(RootModel[str]):
     root: str = Field(..., max_length=1024)
 
 
-class Envelopes(RootModel[str]):
-    root: str = Field(..., max_length=262144)
-
-
 class SiteHeldCallKind(StrEnum):
     """
     `call`: this one tool call, signed per call (an `ask` rule, or a
@@ -1020,15 +1016,11 @@ class Purpose(StrEnum):
     metrics = 'metrics'
 
 
-class RoleRouting1Item(RootModel[str]):
+class RoleRoutingItem(RootModel[str]):
     root: str = Field(..., max_length=256, min_length=1)
 
 
-class RoleRouting1(RootModel[list[RoleRouting1Item]]):
-    root: list[RoleRouting1Item] = Field(..., max_length=16, min_length=1)
-
-
-class RoleRouting(RootModel[dict[str, RoleRouting1]]):
+class RoleRouting(RootModel[dict[str, list[RoleRoutingItem]]]):
     """
     Row 37: for each model role, the models a person's requests for
     `role:<role>` try, in order. A role not named here uses the
@@ -1037,7 +1029,7 @@ class RoleRouting(RootModel[dict[str, RoleRouting1]]):
 
     """
 
-    root: dict[str, RoleRouting1] = Field(..., max_length=16)
+    root: dict[str, list[RoleRoutingItem]] = Field(..., max_length=16, min_length=1)
 
 
 class ModelGroup(BaseModel):
@@ -1516,12 +1508,20 @@ class BackendKind(StrEnum):
     embeddings, images, Veo video, speech and transcription, translated
     both ways, with each model's capabilities from Google's own listing.
 
+    `agy_cli` and `gemini_cli` shell out to the Antigravity CLI (`agy`)
+    and Gemini CLI (`gemini`) respectively (row 77), locked down to text
+    only with tools denied so an operator's Antigravity or Google
+    subscription becomes another backend beside `claude_code_cli` and
+    `codex_cli`.
+
     """
 
     anthropic_api = 'anthropic_api'
     openai_api = 'openai_api'
     claude_code_cli = 'claude_code_cli'
     codex_cli = 'codex_cli'
+    agy_cli = 'agy_cli'
+    gemini_cli = 'gemini_cli'
     openai_compat_http = 'openai_compat_http'
     systemone_http = 'systemone_http'
     elevenlabs_http = 'elevenlabs_http'
@@ -1687,6 +1687,17 @@ class EngineKind(StrEnum):
     posture Eugene wants: the gateway is the authenticated front
     door.
 
+    `sd_cpp` ("stable-diffusion.cpp", row 67a) drives upstream
+    `sd-server` and loads image models: a GGUF or a single-file
+    safetensors whose task is `image_generation`, with its companion
+    files (VAE, text encoders) named one by one on the command line
+    (`RuntimeSpec.slots`) and LoRAs applied per request
+    (`RuntimeSpec.loras`). Like vLLM it loads before it binds its
+    port, so alive-and-refusing is `loading`. It runs one generation
+    at a time. Eugene never points it at a Library folder to scan
+    (`--model-dir`) and never lets it download (`--autodl`): the
+    Library is the home of every model file.
+
     `llama_cpp` drives upstream `llama-server` and loads GGUF.
     `vllm` drives upstream `vllm serve` and loads safetensors.
     `mlx` drives upstream `mlx_lm.server` and loads MLX-format
@@ -1726,6 +1737,7 @@ class EngineKind(StrEnum):
     mlx = 'mlx'
     kev = 'kev'
     strata = 'strata'
+    sd_cpp = 'sd_cpp'
 
 
 class ModelFormat(StrEnum):
@@ -1778,6 +1790,101 @@ class ModelFormat(StrEnum):
     safetensors = 'safetensors'
     kev_checkpoint = 'kev_checkpoint'
     prepared = 'prepared'
+
+
+class ModelTask(StrEnum):
+    """
+    What a model does, for eligibility (row 67a). A model meets an
+    engine's requirement only when the tasks agree, so vLLM does not
+    claim a diffusion safetensors and llama.cpp does not claim a
+    diffusion GGUF. Absent means `text`, on a model, a candidate and a
+    requirement alike, so every model and engine from before row 67a
+    keeps its answer. Room is left for `text_to_speech` and
+    `speech_to_text` (row 67b).
+
+    * `text` — a language model: chat, completion, embeddings,
+      reranking, decisions.
+    * `image_generation` — a diffusion model that makes images from a
+      prompt (and edits them, where its engine says so).
+
+    """
+
+    text = 'text'
+    image_generation = 'image_generation'
+
+
+class ImageSlotFiles(RootModel[dict[str, str]]):
+    """
+    The file each part of an image model comes from, by the engine's own
+    slot id (stable-diffusion.cpp's recipe slot ids: `diffusion_model`,
+    `model`, `vae`, `tae`, `llm`, `llm_vision`, `t5xxl`, `clip_l`,
+    `clip_g`, `clip_vision`, `high_noise_diffusion_model`, ...). Keys are
+    free strings, so a slot a new engine build adds needs no contract
+    change. Values are Library paths, spelled as the library spells
+    them (`LibraryModel.path`, `ModelFile.path`); a node resolves each
+    to its own spelling at every spawn, as it does `modelPath`.
+
+    On a profile (`ModelProfileSpec.slots`) a slot is the person's
+    choice over the automatic one (`ImageModelDetail.slots`); on a
+    runtime (`RuntimeSpec.slots`) it is the file the engine is started
+    with. A slot absent from both is not passed. An empty string is
+    not allowed: to drop an automatic file, choose another.
+
+    """
+
+    root: dict[str, str] = Field(..., min_length=1)
+
+
+class LoraStackEntry(BaseModel):
+    """
+    One LoRA in an ordered stack (row 67a, Troy 2026-12-08: several at
+    once, each with its own weight). The same shape on a profile
+    (`ModelProfileSpec.loras`) and a runtime (`RuntimeSpec.loras`), so
+    composing one into the other is a copy.
+
+    """
+
+    path: str = Field(
+        ...,
+        description='The LoRA file, as the library spells it (`LibraryModel.path` of\nan item whose `kind` is `lora`). A node resolves it to its own\nspelling at every spawn.\n',
+        min_length=1,
+    )
+    weight: float | None = Field(
+        1.0,
+        description='How strongly it applies, as the engine takes it: 1.0 is full\nstrength, 0 is none, and a negative weight is allowed.\n',
+    )
+
+
+class AdapterEntry(BaseModel):
+    """
+    One LoRA adapter a language model's runtime holds beside its base
+    (row 61). Unlike an image model's LoRA stack (`LoraStackEntry`),
+    an adapter is not applied to every request: the engine loads it
+    and applies it only to a request for `<model alias>:<name>`. A
+    request for the model's own alias gets the base model alone. The
+    same shape on a profile (`ModelProfileSpec.adapters`) and a
+    runtime (`RuntimeSpec.adapters`), so composing one into the other
+    is a copy.
+
+    """
+
+    name: str = Field(
+        ...,
+        description="What a client adds to the model's alias to ask for this\nadapter: `<alias>:<name>` on `GET /v1/models`. Unique within\none profile or runtime. No `:` or `/`, so the joined id reads\none way.\n",
+        max_length=64,
+        min_length=1,
+        pattern='^[A-Za-z0-9][A-Za-z0-9._-]*$',
+    )
+    path: str = Field(
+        ...,
+        description='The adapter, as the library spells it (`LibraryModel.path` of\nan item whose `kind` is `lora` and whose `lora.task` is\n`text`): a GGUF adapter file for llama.cpp, an adapter folder\n(`adapter_config.json`) for vLLM. A node resolves it to its\nown spelling at every spawn.\n',
+        min_length=1,
+    )
+    rank: int | None = Field(
+        None,
+        description="The adapter's rank, as the library read it\n(`LoraDetail.rank`). vLLM must be told the largest rank it\nwill load (`--max-lora-rank`); llama.cpp reads it from the\nfile and ignores this.\n",
+        ge=1,
+    )
 
 
 class MlxQuantizationRule(StrEnum):
@@ -2028,17 +2135,71 @@ class SupportedModel(BaseModel):
     )
 
 
-class EngineModelList(BaseModel):
+class EngineRecipeSlot(BaseModel):
     """
-    One engine's `supportedModels`, as a caller sends it to the
-    library's search (`CatalogueSearchRequest.engines`): the console the
-    picked node's, as it sends that node's `accepts` to the judge, so the
-    library calls no agent.
+    One part a recipe loads, as the engine declares it (row 67a-2).
+    """
+
+    id: str = Field(
+        ...,
+        description="The engine's slot id (`diffusion_model`, `vae`, `llm`, `t5xxl`, ...), the keys of `ImageSlotFiles`.",
+        min_length=1,
+    )
+    required: bool | None = Field(
+        False, description='The model does not start without a file in this slot.'
+    )
+    label: str | None = Field(
+        None,
+        description='The engine\'s own words for the part, when it gives some ("Qwen 3 Text Encoder").',
+    )
+
+
+class EngineRecipe(BaseModel):
+    """
+    One model-loading recipe an engine declares (row 67a-2):
+    stable-diffusion.cpp's built-in `examples/server/recipes/*.json`,
+    the engine's own statement of which parts a model family needs.
+    Upstream data, read from the installed build's source at its tag;
+    never a list Eugene keeps. The library uses it to name an image
+    model's missing parts before a download, and links a hub repo to it
+    by the repo's `base_model` (`repoId`).
 
     """
 
-    engine: EngineKind
-    models: list[SupportedModel]
+    id: str = Field(
+        ...,
+        description="The recipe's own id (`flux1-dev`, `z-image-turbo`).",
+        min_length=1,
+    )
+    name: str = Field(..., description='Its own display name.')
+    description: str | None = None
+    modelUrl: str | None = Field(
+        None, description="The publisher's model page the recipe names (`model_url`)."
+    )
+    repoId: str | None = Field(
+        None,
+        description='The hub repo `modelUrl` names (`black-forest-labs/FLUX.1-dev`),\nwhen it names one: the repo a quantized or repacked model names\nas its `base_model`.\n',
+    )
+    slots: list[EngineRecipeSlot]
+    requiredAny: list[list[str]] | None = Field(
+        None,
+        description='Groups of slot ids of which at least one must be filled\n(`[["vae", "tae"]]`).\n',
+    )
+    features: list[str] | None = Field(
+        None,
+        description="The engine's feature names for the recipe (`ref_images` for an edit model).",
+    )
+    sizeMultiple: int | None = Field(
+        None, description='Width and height step, when the recipe sets one.', ge=1
+    )
+    defaults: dict[str, Any] | None = Field(
+        None,
+        description="The recipe's generation defaults, as the engine spells them (`steps`, `cfg_scale`, ...).",
+    )
+    build: str | None = Field(
+        None,
+        description='The engine build the recipe was read from (`master-1206-baf0da0`).',
+    )
 
 
 class EligibilityCandidate(BaseModel):
@@ -2064,6 +2225,10 @@ class EligibilityCandidate(BaseModel):
         description="The caller's handle for it, echoed as `ModelEligibility.modelId`.\nOpaque; unique within one request.\n",
     )
     format: ModelFormat
+    task: ModelTask | None = Field(
+        None,
+        description='What the model does (row 67a). Absent: `text`, as on a library\nmodel.\n',
+    )
     architecture: str | None = Field(
         None,
         description="GGUF's `general.architecture`, as the hub read it from the\nrepo's GGUF, or a safetensors folder's `architectures[0]`, from\nits remote `config.json`.\n",
@@ -2154,12 +2319,24 @@ class FitModelKind(StrEnum):
     * `engine_table`: the engine's own table of what each model it runs
       needs, applied to this node by its adapter (`EngineFitModel.table`):
       Strata's setup's RAM figures and its low-RAM and RAM-budget modes.
+    * `image` (stable-diffusion.cpp, row 67a): the diffusion weights,
+      every companion file the model loads (VAE, text encoders, as
+      `LibraryModel.sizeBytes` sums them), a compute term that grows
+      with width x height x batch, and an overhead allowance, against
+      the cards' free memory. The constants are estimates, named in
+      the library and marked `approximate`, until a GPU measurement
+      replaces them. No context: `FitQuestion.contextLength` is
+      ignored and `EngineFit.contextLength` absent. A wrong estimate
+      does not become an out-of-memory failure, because the agent
+      starts the engine with a memory budget (`--max-vram`) and the
+      engine moves what does not fit to system memory.
 
     """
 
     spill = 'spill'
     reserved_share = 'reserved_share'
     engine_table = 'engine_table'
+    image = 'image'
 
 
 class FitQuestion(BaseModel):
@@ -2192,6 +2369,19 @@ class FitQuestion(BaseModel):
     unifiedMemory: bool | None = Field(
         None,
         description='One pool shared with system memory (`MemoryBudget.unifiedMemory`).',
+    )
+    width: int | None = Field(
+        None,
+        description='`image` fit only: the image width in pixels. Absent: 1024.',
+        ge=1,
+    )
+    height: int | None = Field(
+        None,
+        description='`image` fit only: the image height in pixels. Absent: 1024.',
+        ge=1,
+    )
+    batch: int | None = Field(
+        None, description='`image` fit only: images made at once. Absent: 1.', ge=1
     )
 
 
@@ -4971,10 +5161,9 @@ class SiteHeldCall(BaseModel):
         False,
         description='Signed at the machine already; sending the call again with this id runs it.',
     )
-    envelopes: dict[str, Envelopes] | None = Field(
+    envelopes: dict[str, str] | None = Field(
         None,
         description="For each of the person's passkeys here, by key id, the canonical `SiteEditEnvelope` to sign.",
-        max_length=8,
     )
     approvePage: str | None = Field(
         None,
@@ -5432,9 +5621,11 @@ class ClientAdmissionResult(BaseModel):
         None,
         description="The verified person's queue band from their permission groups\n(row 70): the highest band any of their groups sets. Present only\nwhen the root verified a person (`personId`) and one of their\ngroups sets a band. Absent for a key with no person, a release, or\na person whose groups set none: the key's own band, or the\ninstall's default, applies. Never taken from the caller.\n",
     )
-    roleRouting: RoleRouting | None = Field(
+    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
         None,
         description="The verified person's routing by model role (row 37), from their\nactive group (`Person.activeGroup`). Present only when the root\nverified a person and that group routes at least one role. A\nrequest for `role:<role>` that this names tries these models in\norder, after the gateway drops every model outside the allowed\nset (`modelLimits` and the key's list); a role it does not name\nuses the install's slot. Absent: the\ninstall's routing for every role, as before row 37. Never taken\nfrom the caller.\n",
+        max_length=16,
+        min_length=1,
     )
     routingGroup: ModelGroup | None = Field(
         None,
@@ -5662,6 +5853,10 @@ class ModelRequirement(BaseModel):
     """
 
     format: ModelFormat
+    task: ModelTask | None = Field(
+        None,
+        description="The model's task must be this one (row 67a). Unlike the other\nfields, absent means `text`, not any: an engine from before\nimage models loads language models only, and must not claim a\ndiffusion file of a format it reads.\n",
+    )
     architectures: list[str] | None = Field(
         None,
         description="The model's `architecture` must be one of these: GGUF's\n`general.architecture`, or a safetensors folder's\n`architectures[0]`. Absent means any. Can be long: llama.cpp\ndeclares every architecture its installed build knows.\n",
@@ -5766,6 +5961,23 @@ class PreparedProvenance(BaseModel):
     files: list[PreparedFile] | None = Field(
         None,
         description="Every file the model is made of beside its source model and\nthis provenance file, the entry first, as the engine's adapter\nread them off its entry file: what is the model's own on disk.\nThe source model's files are its own model's, not listed.\n",
+    )
+
+
+class EngineModelList(BaseModel):
+    """
+    One engine's `supportedModels`, as a caller sends it to the
+    library's search (`CatalogueSearchRequest.engines`): the console the
+    picked node's, as it sends that node's `accepts` to the judge, so the
+    library calls no agent.
+
+    """
+
+    engine: EngineKind
+    models: list[SupportedModel]
+    recipes: list[EngineRecipe] | None = Field(
+        None,
+        description="The engine's recipes (`EngineDescriptor.recipes`, row 67a-2),\nfor the library's companion plan\n(`POST /v1/catalogue/companions`). Absent: none known.\n",
     )
 
 
@@ -6247,9 +6459,11 @@ class PoliciesInEffect(BaseModel):
         None,
         description="Row 37: the group `roleRouting` comes from: the person's chosen\n`activeGroup`, else the first of their `groups` that exists.\nPresent only when that group routes a role; `/oidc/active-group`\nalways says which group is in effect.\n",
     )
-    roleRouting: RoleRouting | None = Field(
+    roleRouting: dict[str, list[RoleRoutingItem]] | None = Field(
         None,
         description="Row 37. The active group's routing by role. Absent is the install's.",
+        max_length=16,
+        min_length=1,
     )
     modelLimits: list[GroupModelLimit] | None = Field(
         None,

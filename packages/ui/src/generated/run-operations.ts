@@ -1013,8 +1013,6 @@ export interface components {
              */
             need?: string | null;
         };
-        /** ImageSlotFiles1 */
-        ImageSlotFiles1: string;
         /**
          * ImageSlotSource
          * @description Where an image model's slot file came from (row 67a).
@@ -1679,7 +1677,7 @@ export interface components {
             } | null;
             /** Slots */
             slots?: {
-                [key: string]: components["schemas"]["ImageSlotFiles1"];
+                [key: string]: string;
             } | null;
             /** Loras */
             loras?: components["schemas"]["LoraStackEntry"][] | null;
@@ -1840,7 +1838,7 @@ export interface components {
              *     loads, and its refusal is shown.
              */
             slots?: {
-                [key: string]: components["schemas"]["ImageSlotFiles1"];
+                [key: string]: string;
             } | null;
             /**
              * Loras

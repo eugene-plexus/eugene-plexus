@@ -54,7 +54,6 @@ from ._generated.models import (
     EngineRecipe,
     GateKind,
     ImageModelLayout,
-    ImageSlotFiles1,
     LibraryItemKind,
     LibraryModel,
     MemoryBudget,
@@ -757,14 +756,14 @@ async def plan(
 
     subdirectory = body.subdirectory or default_subdirectory(body.repo, layout)
     main_files = list(body.files)
-    from_library: dict[str, ImageSlotFiles1] = {}
+    from_library: dict[str, str] = {}
     other_downloads: dict[str, list[str]] = {}
     for slot in slots:
         picked = next((o for o in slot.offers if o.id == slot.chosen), None)
         if picked is None:
             continue
         if picked.origin is CatalogueCompanionOrigin.library and picked.path:
-            from_library[slot.id] = ImageSlotFiles1(picked.path)
+            from_library[slot.id] = picked.path
         elif picked.repo == body.repo and picked.file is not None:
             if picked.file.path not in main_files:
                 main_files.append(picked.file.path)

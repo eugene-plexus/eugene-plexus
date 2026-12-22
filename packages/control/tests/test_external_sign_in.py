@@ -69,7 +69,7 @@ def test_managed_address_allows_provider_setup_without_saving_an_override(provid
 @pytest.fixture
 def provider(active_client):
     c = active_client
-    c.base_url = httpx.URL("http://127.0.0.1")
+    c.base_url = "http://127.0.0.1"
     assert c.patch("/v1/config", json={"oidcIssuer": "http://127.0.0.1/oidc"}).status_code == 200
     pem, key = oidc.new_signing_key()
     context = {"claims": {}, "authorization": {}, "token_calls": 0, "bad_signature": False}

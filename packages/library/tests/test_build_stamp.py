@@ -13,7 +13,7 @@ from pathlib import Path
 
 import eugene_plexus_library._build as build
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[3]
 
 
 def test_the_stamped_file_is_marked_for_git_to_stamp() -> None:
