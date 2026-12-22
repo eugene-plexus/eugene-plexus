@@ -47,6 +47,7 @@ import httpx
 import yaml
 from fastapi import FastAPI
 
+from . import __version__
 from ._generated.models import AppManifest, AppOrigin
 from ._generated.site_host_models import SiteLocalServerList
 from ._http import client_for, internal_client
@@ -71,8 +72,8 @@ RETIRED_ID = "node-files"
 PACKAGE = "eugene-plexus-site-host"
 ENTRY = "eugene_plexus_site_host"
 
-SITE_HOST_COMMIT = "884d59ccd9f95c088974c6cd703c4f88d4243e0a"
-SITE_HOST_SOURCE = f"https://github.com/eugene-plexus/site-host/archive/{SITE_HOST_COMMIT}.tar.gz"
+SITE_HOST_COMMIT = __version__
+SITE_HOST_SOURCE = "pypi"
 #: A checkout to install instead, for development and the acceptance runs.
 SOURCE_OVERRIDE = "EUGENE_PLEXUS_AGENT_SITE_HOST_SOURCE"
 #: Written by an administrator at the machine (`site join`, `site leave`).

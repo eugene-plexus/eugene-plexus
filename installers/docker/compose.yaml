@@ -34,8 +34,8 @@ name: eugene-plexus
 services:
   control-plane:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: ../..
+      dockerfile: installers/docker/Dockerfile
       args:
         # The name this image is published as, which it reports so an
         # update can say which tag to pull. CI sets it for a release.
@@ -43,7 +43,7 @@ services:
         # The update channel the image follows unless one is saved: edge
         # here, releases for a release image. CI sets both together.
         EP_UPDATE_CHANNEL: ${EP_UPDATE_CHANNEL:-edge}
-    image: eugene-plexus/control-plane:0.1
+    image: ghcr.io/eugene-plexus/control-plane:edge
     container_name: eugene-plexus-control-plane
 
     # So the page's update steps are Compose's own commands rather than

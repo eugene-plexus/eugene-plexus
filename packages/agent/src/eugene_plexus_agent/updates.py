@@ -70,7 +70,7 @@ from .engines.acquisition import describe_fetch_failure
 
 log = logging.getLogger(__name__)
 
-REPO = "eugene-plexus/specs"
+REPO = "eugene-plexus/eugene-plexus"
 API = f"https://api.github.com/repos/{REPO}"
 RAW = f"https://raw.githubusercontent.com/{REPO}"
 
@@ -231,7 +231,7 @@ def newest_edge(get: Fetch = fetch) -> Target:
     published = _timestamp(committer.get("date") if isinstance(committer, dict) else None)
     if not isinstance(sha, str) or not _FULL_COMMIT.fullmatch(sha) or published is None:
         raise CheckFailed(f"{EDGE_MARKER} did not name a valid published edge commit")
-    pins = parse_pins(_get_text(get, f"{RAW}/{sha}/scripts/install.sh"))
+    pins = parse_pins(_get_text(get, f"{RAW}/{sha}/installers/install.sh"))
     return Target(
         channel=UpdateChannel.edge,
         ref=sha,
@@ -239,8 +239,8 @@ def newest_edge(get: Fetch = fetch) -> Target:
         published_at=published,
         components=pins,
         installers={
-            "install.sh": Installer(f"{RAW}/{sha}/scripts/install.sh"),
-            "install.ps1": Installer(f"{RAW}/{sha}/scripts/install.ps1"),
+            "install.sh": Installer(f"{RAW}/{sha}/installers/install.sh"),
+            "install.ps1": Installer(f"{RAW}/{sha}/installers/install.ps1"),
         },
     )
 
@@ -349,7 +349,7 @@ def commit_date(get: Fetch, name: str, commit: str) -> datetime:
     found = _COMMIT_DATES.get(key)
     if found is not None:
         return found
-    url = f"https://api.github.com/repos/eugene-plexus/{name}/git/commits/{commit}"
+    url = f"{API}/git/commits/{commit}"
     body = _get_json(get, url)
     committer = body.get("committer") if isinstance(body, dict) else None
     when = _timestamp(committer.get("date") if isinstance(committer, dict) else None)

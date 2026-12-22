@@ -1,12 +1,12 @@
 #!/bin/sh
 # Eugene Plexus — one-command install for Linux and macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/eugene-plexus/specs/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/install.sh | sh
 #
 # Audited install (verify against a release's SHA256SUMS before running):
 #
-#   curl -fsSLO https://github.com/eugene-plexus/specs/releases/download/<tag>/install.sh
-#   curl -fsSLO https://github.com/eugene-plexus/specs/releases/download/<tag>/SHA256SUMS
+#   curl -fsSLO https://github.com/eugene-plexus/eugene-plexus/releases/download/<tag>/install.sh
+#   curl -fsSLO https://github.com/eugene-plexus/eugene-plexus/releases/download/<tag>/SHA256SUMS
 #   sha256sum --check --ignore-missing SHA256SUMS && sh ./install.sh
 #
 # With options (sh cannot take arguments from a pipe without -s):
@@ -139,6 +139,9 @@ JOINED=0
 DO_PURGE_COPIES=0
 DO_PURGE_DATA=0
 DO_INTERACTIVE=0
+EP_VERSION=0.7.6
+WHEELHOUSE=${EUGENE_PLEXUS_WHEELHOUSE:-}
+USE_PYPI=${EUGENE_PLEXUS_USE_PYPI:-0}
 ADVERTISED=0
 UPDATE=0
 
@@ -146,6 +149,9 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --prefix) PREFIX=$2; shift 2 ;;
         --prefix=*) PREFIX=${1#--prefix=}; shift ;;
+        --wheelhouse) WHEELHOUSE=$2; shift 2 ;;
+        --wheelhouse=*) WHEELHOUSE=${1#--wheelhouse=}; shift ;;
+        --pypi) USE_PYPI=1; shift ;;
         --user) USER_MODE=1; shift ;;
         --no-service) DO_SERVICE=0; shift ;;
         --no-start) DO_START=0; shift ;;
@@ -7165,16 +7171,46 @@ run_step "installing locked dependencies" \
     in_prefix "$UV" pip install --python "$PYBIN" --require-hashes --only-binary :all: \
     -r "$PREFIX/release-requirements.lock"
 say "installing Eugene Plexus"
-run_step "installing the eight Eugene Plexus packages" \
-    in_prefix "$UV" pip install --python "$PYBIN" --no-deps --no-build-isolation \
-    "eugene-plexus-agent @ $(gh_archive agent "$PIN_AGENT")" \
-    "eugene-plexus-control @ $(gh_archive control "$PIN_CONTROL")" \
-    "eugene-plexus-gateway @ $(gh_archive gateway "$PIN_GATEWAY")" \
-    "eugene-plexus-inference-driver @ $(gh_archive inference-driver "$PIN_DRIVER")" \
-    "eugene-plexus-library @ $(gh_archive library "$PIN_LIBRARY")" \
-    "eugene-plexus-store @ $(gh_archive store "$PIN_STORE")" \
-    "eugene-plexus-tool-driver @ $(gh_archive tool-driver "$PIN_TOOL_DRIVER")" \
-    "eugene-plexus-ui @ $(gh_archive ui "$PIN_UI")"
+if [ -n "$WHEELHOUSE" ]; then
+    run_step "installing Eugene Plexus wheels from $WHEELHOUSE" \
+        in_prefix "$UV" pip install --python "$PYBIN" --no-deps --no-index --find-links "$WHEELHOUSE" \
+        eugene-plexus \
+        eugene-plexus-common \
+        eugene-plexus-agent \
+        eugene-plexus-control \
+        eugene-plexus-gateway \
+        eugene-plexus-inference-driver \
+        eugene-plexus-library \
+        eugene-plexus-store \
+        eugene-plexus-tool-driver \
+        eugene-plexus-ui
+elif [ "$USE_PYPI" = "1" ]; then
+    run_step "installing Eugene Plexus $EP_VERSION from PyPI" \
+        in_prefix "$UV" pip install --python "$PYBIN" --no-deps --only-binary :all: \
+        "eugene-plexus==$EP_VERSION" \
+        "eugene-plexus-common==$EP_VERSION" \
+        "eugene-plexus-agent==$EP_VERSION" \
+        "eugene-plexus-control==$EP_VERSION" \
+        "eugene-plexus-gateway==$EP_VERSION" \
+        "eugene-plexus-inference-driver==$EP_VERSION" \
+        "eugene-plexus-library==$EP_VERSION" \
+        "eugene-plexus-store==$EP_VERSION" \
+        "eugene-plexus-tool-driver==$EP_VERSION" \
+        "eugene-plexus-ui==$EP_VERSION"
+else
+    run_step "installing Eugene Plexus packages" \
+        in_prefix "$UV" pip install --python "$PYBIN" --no-deps --only-binary :all: \
+        "eugene-plexus==$EP_VERSION" \
+        "eugene-plexus-common==$EP_VERSION" \
+        "eugene-plexus-agent==$EP_VERSION" \
+        "eugene-plexus-control==$EP_VERSION" \
+        "eugene-plexus-gateway==$EP_VERSION" \
+        "eugene-plexus-inference-driver==$EP_VERSION" \
+        "eugene-plexus-library==$EP_VERSION" \
+        "eugene-plexus-store==$EP_VERSION" \
+        "eugene-plexus-tool-driver==$EP_VERSION" \
+        "eugene-plexus-ui==$EP_VERSION"
+fi
 
 in_prefix "$UV" pip check --python "$PYBIN"
 
