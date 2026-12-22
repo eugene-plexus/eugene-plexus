@@ -21,7 +21,7 @@ import os
 import ssl
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -234,6 +234,49 @@ _TABLE_OVERRIDE: MachineTable | None = None
 _TABLE_FILE: tuple[str, int, int] | None = None
 _TABLE_FROM_FILE: MachineTable = EMPTY_TABLE
 _TABLE_CHECKED = 0.0
+_LOCAL_ORIGIN_PROVIDERS: list[Callable[[], Iterable[str | None]]] = []
+
+
+def register_local_machine_origins(provider: Callable[[], Iterable[str | None]]) -> None:
+    """Register a live provider of this machine's own URLs so in-process
+    updates to `_TABLE_OVERRIDE` (e.g. from an in-process control root) never
+    drop this host's own bound/advertised origins from `table.local`."""
+    with _LOCK:
+        if provider not in _LOCAL_ORIGIN_PROVIDERS:
+            _LOCAL_ORIGIN_PROVIDERS.append(provider)
+
+
+def unregister_local_machine_origins(provider: Callable[[], Iterable[str | None]]) -> None:
+    with _LOCK:
+        if provider in _LOCAL_ORIGIN_PROVIDERS:
+            _LOCAL_ORIGIN_PROVIDERS.remove(provider)
+
+
+def _with_registered_locals(table: MachineTable) -> MachineTable:
+    if not _LOCAL_ORIGIN_PROVIDERS or not table.present:
+        return table
+    extra: set[str] = set()
+    for provider in list(_LOCAL_ORIGIN_PROVIDERS):
+        for raw in provider():
+            if not raw:
+                continue
+            try:
+                parsed = httpx.URL(str(raw))
+            except (httpx.InvalidURL, TypeError):
+                continue
+            if parsed.host:
+                extra.add(_origin(parsed))
+    if not extra or extra.issubset(table.local):
+        return table
+    return MachineTable(
+        machines=table.machines,
+        routes=table.routes,
+        required=table.required,
+        names=table.names,
+        local=table.local | frozenset(extra),
+        present=table.present,
+        invalid=table.invalid,
+    )
 
 
 def set_machine_table(table: MachineTable | None) -> None:
@@ -248,7 +291,7 @@ def machine_table(*, recheck_seconds: float | None = None) -> MachineTable:
     when it changes (checked at most once a second)."""
     global _TABLE_FILE, _TABLE_FROM_FILE, _TABLE_CHECKED
     if _TABLE_OVERRIDE is not None:
-        return _TABLE_OVERRIDE
+        return _with_registered_locals(_TABLE_OVERRIDE)
     path = os.environ.get(MACHINE_PINS_ENV)
     if not path:
         return NO_TABLE
@@ -619,8 +662,8 @@ def _eugene_token(headers: httpx.Headers) -> bool:
 
 
 class MachineTransport(httpx.AsyncBaseTransport):
-    """An internal client's transport: plain as before, or pinned TLS to a
-    machine port."""
+    """An internal client's transport: plain as before, in-process ASGI when
+    hosted in the unified daemon, or pinned TLS to a machine port."""
 
     def __init__(
         self,
@@ -655,7 +698,13 @@ class MachineTransport(httpx.AsyncBaseTransport):
         return self._pinned
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        inproc = get_inproc_transport(request.url)
+        if inproc is not None:
+            return await inproc.handle_async_request(request)
         table = _route(request, self._table(), hop=self.hop, listed_by=self.listed_by)
+        inproc = get_inproc_transport(request.url)
+        if inproc is not None:
+            return await inproc.handle_async_request(request)
         if table.pins(request.url) is not None:
             return await self._pinned_transport().handle_async_request(request)
         return await self._plain.handle_async_request(request)
@@ -821,6 +870,122 @@ def _egress_token_guard(
     kwargs["event_hooks"] = hooks
 
 
+_INPROC_APPS: dict[str, tuple[Any, httpx.ASGITransport]] = {}
+_LOCAL_RUNTIME_RESOLVERS: dict[str, tuple[bool, Callable[[str], str | None]]] = {}
+
+
+def _loopback_origins(url: httpx.URL | str) -> tuple[str, ...]:
+    parsed = httpx.URL(url) if isinstance(url, str) else url
+    if parsed.scheme == "http" and _is_loopback(parsed.host):
+        port = parsed.port or 80
+        return (
+            f"http://127.0.0.1:{port}",
+            f"http://localhost:{port}",
+            f"http://[::1]:{port}",
+        )
+    return (_origin(parsed),)
+
+
+def register_inproc_app(url: str, app: Any) -> None:
+    """Register an in-process ASGI app for zero-TCP internal HTTP routing."""
+    transport = httpx.ASGITransport(
+        app=app,
+        raise_app_exceptions=False,
+        client=("127.0.0.1", 0),
+    )
+    origins = _loopback_origins(url)
+    with _LOCK:
+        for origin in origins:
+            _INPROC_APPS[origin] = (app, transport)
+
+
+def unregister_inproc_app(url: str, app: Any | None = None) -> None:
+    """Remove an in-process ASGI app registration."""
+    origins = _loopback_origins(url)
+    with _LOCK:
+        for origin in origins:
+            existing = _INPROC_APPS.get(origin)
+            if existing is not None and (app is None or existing[0] is app):
+                _INPROC_APPS.pop(origin, None)
+
+
+def get_inproc_transport(url: httpx.URL | str) -> httpx.ASGITransport | None:
+    """Look up the registered ASGITransport for a local origin, if any."""
+    if not _INPROC_APPS:
+        return None
+    parsed = httpx.URL(url) if isinstance(url, str) else url
+    entry = _INPROC_APPS.get(_origin(parsed))
+    return entry[1] if entry is not None else None
+
+
+def register_local_runtime_resolver(
+    agent_url: str,
+    resolver: Callable[[str], str | None],
+    *,
+    require_service_token: bool = False,
+) -> None:
+    """Register an in-memory runtime URL resolver for in-process drivers.
+
+    Avoids synchronous loopback HTTP deadlocks on the shared event loop when an
+    in-process inference-driver resolves `runtimeName` during startup.
+    """
+    origins = _loopback_origins(agent_url)
+    with _LOCK:
+        for origin in origins:
+            _LOCAL_RUNTIME_RESOLVERS[origin] = (require_service_token, resolver)
+
+
+def unregister_local_runtime_resolver(
+    agent_url: str,
+    resolver: Callable[[str], str | None] | None = None,
+) -> None:
+    origins = _loopback_origins(agent_url)
+    with _LOCK:
+        for origin in origins:
+            existing = _LOCAL_RUNTIME_RESOLVERS.get(origin)
+            if existing is not None and (resolver is None or existing[1] is resolver):
+                _LOCAL_RUNTIME_RESOLVERS.pop(origin, None)
+
+
+def resolve_local_runtime(
+    agent_url: str,
+    name: str,
+    *,
+    has_service_token: bool = True,
+) -> tuple[bool, str | None, int]:
+    """Resolve `name` against an in-process agent if registered.
+
+    Returns `(handled, runtime_url, status_code)`:
+    - `(False, None, 0)` when `agent_url` is not hosted in this process.
+    - `(True, url, 200)` when resolved.
+    - `(True, None, 401)` when the local agent requires a service token and none was passed.
+    - `(True, None, 404)` when `name` is not declared on the local agent.
+    """
+    if not _LOCAL_RUNTIME_RESOLVERS:
+        return False, None, 0
+    try:
+        origin = _origin(httpx.URL(agent_url))
+    except httpx.InvalidURL:
+        return False, None, 0
+    entry = _LOCAL_RUNTIME_RESOLVERS.get(origin)
+    if entry is None:
+        return False, None, 0
+    require_token, resolver = entry
+    if require_token and not has_service_token:
+        return True, None, 401
+    resolved = resolver(name)
+    if resolved is None:
+        return True, None, 404
+    return True, resolved, 200
+
+
+def clear_inproc_apps() -> None:
+    """Clear all in-process ASGI app and runtime resolver registrations."""
+    with _LOCK:
+        _INPROC_APPS.clear()
+        _LOCAL_RUNTIME_RESOLVERS.clear()
+
+
 __all__ = [
     "EMPTY_TABLE",
     "MACHINE_PINS_ENV",
@@ -840,6 +1005,8 @@ __all__ = [
     "_machine_transport",
     "_origin",
     "_route",
+    "clear_inproc_apps",
+    "get_inproc_transport",
     "machine_named",
     "machine_pinned",
     "machine_required",
@@ -847,6 +1014,13 @@ __all__ = [
     "machine_table",
     "parse_machine_table",
     "refused_pin",
+    "register_inproc_app",
+    "register_local_machine_origins",
+    "register_local_runtime_resolver",
+    "resolve_local_runtime",
     "set_machine_table",
     "spki_pin",
+    "unregister_inproc_app",
+    "unregister_local_machine_origins",
+    "unregister_local_runtime_resolver",
 ]

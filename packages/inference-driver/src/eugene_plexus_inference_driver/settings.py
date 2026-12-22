@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     (EUGENE_PLEXUS_DRIVER_MASTER_KEY). Reserved for Phase 6 (encrypted apiKey
     in adapter config); Phase 4 does not consume it."""
 
+    managed_keys: str = ""
+    """Comma-separated config field keys locked by the supervising agent for
+    a companion driver (EUGENE_PLEXUS_DRIVER_MANAGED_KEYS). Stored per
+    instance so multiple drivers can run multiplexed in a single process."""
+
 
 def load_settings() -> Settings:
     return Settings()

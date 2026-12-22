@@ -28,6 +28,7 @@ from urllib.parse import quote
 import httpx
 
 from ._http import sync_client_for
+from ._machine_transport import resolve_local_runtime
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +63,31 @@ def resolve_runtime_url(
     what it is.
     """
     base = agent_url.rstrip("/")
+    handled, local_url, local_status = resolve_local_runtime(
+        base, name, has_service_token=bool(service_token)
+    )
+    if handled:
+        if local_status == 401:
+            raise RuntimeResolutionError(
+                f"the agent at {base} rejected this driver's credentials (401) "
+                f"while resolving runtime {name!r}. A driver spawned by the agent carries a "
+                f"service token; a standalone driver has none and cannot follow a runtime by name "
+                f"— set `baseUrl` instead."
+            )
+        if local_status == 404:
+            raise RuntimeResolutionError(
+                f"runtime {name!r} is not declared on the agent at {base}. `runtimeName` must "
+                f"match a runtime's `name` exactly; GET /v1/runtimes on the agent lists them."
+            )
+        if not local_url or not local_url.strip():
+            raise RuntimeResolutionError(
+                f"runtime {name!r} has no URL yet: the agent has not assigned it a port. Re-save "
+                f"the runtime on the agent so one is allocated, then restart the driver."
+            )
+        resolved = local_url.rstrip("/")
+        log.info("runtime %r resolves in-process to %s", name, resolved)
+        return resolved
+
     url = f"{base}/v1/runtimes/{quote(name, safe='')}"
     headers = {"Accept": "application/json"}
     if service_token:

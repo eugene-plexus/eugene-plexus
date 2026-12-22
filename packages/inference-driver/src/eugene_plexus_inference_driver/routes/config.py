@@ -19,7 +19,7 @@ from .._generated.models import (
     Message,
     Role,
 )
-from ..config import ConfigStore, as_schema, managed_keys
+from ..config import ConfigStore, as_schema
 
 router = APIRouter(tags=["config"])
 
@@ -38,7 +38,7 @@ async def get_config_schema(request: Request) -> ConfigSchema:
         available_models=available_models,
         values=store.values(),
         pending=store.pending_restart(),
-        managed=managed_keys(),
+        managed=store.managed_keys,
     )
 
 
