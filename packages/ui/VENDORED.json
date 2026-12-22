@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "source": "eugene-plexus/specs/platform",
+  "version": "1.0.0",
+  "files": {
+    "contracts/run-operations.json": {
+      "sha256": "9b666d410d50777b2131fa3241c59941b488cfe2cdd3674d51278930e80c414f"
+    },
+    "scripts/check-vendored.py": {
+      "sha256": "e9427b74fb4194ecd1df1abf1d510a3df18606e3c07a2a60043e74bba7422d11"
+    }
+  }
+}
