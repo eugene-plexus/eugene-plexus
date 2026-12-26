@@ -976,7 +976,8 @@ class WindowsPermissions:
             else next((i for i, e in enumerate(entries) if e[0][1] & 16), len(entries))
         )
         ordered = ws.ACL()
-        for entry in (*entries[:index], ((0, flags), mask, sid), *entries[index:]):
+        new_entry: Any = ((0, flags), mask, sid)
+        for entry in (*entries[:index], new_entry, *entries[index:]):
             kind, entry_flags = entry[0]
             if kind in (0, 1):
                 method = (

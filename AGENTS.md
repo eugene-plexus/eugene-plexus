@@ -61,9 +61,9 @@ Eugene Plexus is a unified Python 3.12 (`uv` workspace) + TypeScript/Node monore
 
 - **Toolchain:** use the workspace virtualenv (`d:\py\eugene-plexus\.venv\Scripts\python.exe`, CPython 3.12) and `uv`. On Windows PowerShell 5.1, do not use `&&` or `||`, and never write UTF-8 files with `Set-Content -Encoding utf8` (which writes a UTF-8 BOM); write UTF-8 without BOM and LF (`\n`) line endings.
 - **Local verification before committing:**
-  - Contracts & codegen: `python scripts/codegen.py --check` and `python scripts/codegen-inputs.py`
-  - Architecture boundaries: `lint-imports`
-  - Linting: `ruff check` on changed modules
-  - Unit tests: run `pytest -n 8 -q` from the affected `packages/<pkg>` directory (each package has its own `tests/` package), plus `pytest --import-mode=importlib -v tests/integration` from the repo root for cross-component changes.
-  - Frontends (when changed): `npm --prefix packages/ui run typecheck` / `test`, `npm --prefix packages/workbench/web run typecheck` / `test`, `npm --prefix website run check`.
+  - Unified fast gate (clears `EUGENE_PLEXUS_*`, validates OpenAPI 3.1 contracts, checks `codegen-inputs` & `codegen --check`, runs `lint-imports`, `ruff check`, `mypy` across all 10 Python packages, frontend typechecks for `packages/ui`, `packages/workbench/web`, and `website`, and `tests/integration`):
+    - PowerShell: `.\scripts\verify.ps1` (add `--package <pkg>` for targeted package unit tests, or `--full` for all workspace Python + frontend unit tests)
+    - Cross-platform: `uv run python scripts/verify.py` (supports `--full`, `--package <pkg>`, `--only <steps>`, `--skip-frontend`, `--skip-mypy`, `--skip-tests`)
+  - Targeted unit tests (when iterating on a single package): run `pytest -n 8 -q` from `packages/<pkg>` (with `EUGENE_PLEXUS_*` cleared).
+  - Local git hooks: `.pre-commit-config.yaml` mirrors CI guardrails (UTF-8 without BOM, LF line endings, `ruff`, `lint-imports`, OpenAPI codegen checks, and DCO `Signed-off-by:` verification on `commit-msg`).
 - **Commits:** sign off every commit with `git commit -s` (DCO). Stage files explicitly by path (never `git add -A` where runtime files or `docs/private/` could sit).

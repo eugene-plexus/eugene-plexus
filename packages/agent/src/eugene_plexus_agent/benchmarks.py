@@ -188,7 +188,10 @@ def parse_point(
         raise ValueError("Benchmark returned the wrong number of samples.")
     mean, deviation = raw.get("avg_ts"), raw.get("stddev_ts")
     values = [mean, deviation, *samples]
-    if any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
+    if any(
+        not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v)
+        for v in values
+    ):
         raise ValueError("Benchmark returned nonfinite or missing timing values.")
     assert mean is not None and deviation is not None
     if mean <= 0 or deviation < 0 or any(v <= 0 for v in samples):

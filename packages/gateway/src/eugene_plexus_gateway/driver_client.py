@@ -1611,7 +1611,7 @@ class TieredClient:
         # that mixes them.
         return await Executor(self).whole("rerank", lambda candidate: candidate.rerank(request))
 
-    async def _over_tiers[T](self, label: str, call: Callable[[Any], Awaitable[T]]) -> T:
+    async def _over_tiers[T](self, label: str, call: Callable[[DriverClient], Awaitable[T]]) -> T:
         return await Executor(self).whole(label, call)
 
     async def transcribe(self, request: TranscribeRequest) -> TranscribeResponse:

@@ -1198,7 +1198,9 @@ class Skills:
             await self._open_to(person.sub)
             skill = await self.visible(person, skill_id)
             # Whether each part may be done is asked first, so a refusal changes nothing.
-            words = {k: body[k] for k in ("name", "description", "instructions") if k in body}
+            words: dict[str, str] = {
+                k: body[k] for k in ("name", "description", "instructions") if k in body
+            }
             if words:
                 skill = await self.editable(person, skill_id)
             if "everyone" in body and not person.is_owner:

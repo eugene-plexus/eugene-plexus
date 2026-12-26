@@ -86,7 +86,10 @@ jobs:
         run: uv run lint-imports
 
       - name: Ruff lint
-        run: uv run ruff check src tests scripts/codegen.py scripts/build_wheels.py scripts/run_ci_tests.py packages/common
+        run: uv run ruff check src tests packages scripts/codegen.py scripts/build_wheels.py scripts/run_ci_tests.py scripts/verify.py
+
+      - name: Mypy typecheck (all Python packages)
+        run: uv run python scripts/verify.py --only mypy
 
   python-tests:
     name: Python Tests (${{ matrix.os }} / ${{ matrix.group }})

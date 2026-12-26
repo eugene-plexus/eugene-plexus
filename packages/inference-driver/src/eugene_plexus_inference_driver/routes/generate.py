@@ -295,10 +295,13 @@ async def embed(request: Request, body: EmbedRequest, response: Response) -> Emb
                 kwargs["dimensions"] = body.dimensions
             else:
                 response.headers[IGNORED_SETTINGS_HEADER] = "dimensions"
-        return await serve_while_connected(
-            request,
-            cast(Any, engine).embed(list(body.input), **kwargs),
-            what="an embedding",
+        return cast(
+            EmbedResponse,
+            await serve_while_connected(
+                request,
+                cast(Any, engine).embed(list(body.input), **kwargs),
+                what="an embedding",
+            ),
         )
     except ClientGone as e:
         raise _client_gone() from e

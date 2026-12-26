@@ -606,7 +606,7 @@ def scrub_for_operations[M: BaseModel](request: Any, runtime: M) -> M:
     if operations_claims(request) is None:
         return runtime
     fields = type(runtime).model_fields
-    updates = {key: None for key in ("env", "extraArgs", "argv") if key in fields}
+    updates: dict[str, Any] = {key: None for key in ("env", "extraArgs", "argv") if key in fields}
     return runtime.model_copy(update=updates)
 
 

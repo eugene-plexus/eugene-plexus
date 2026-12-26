@@ -1,0 +1,61 @@
+# Pre-commit guardrails for Eugene Plexus (aligned with .github/workflows/ci.yml).
+# Install once: `uvx pre-commit install --hook-type pre-commit --hook-type commit-msg`
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: fix-byte-order-marker
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: \.(bat|cmd)$
+      - id: end-of-file-fixer
+        exclude: (^packages/.*/_generated/|^packages/ui/src/generated/|contracts/openapi/run-operations\.json$)
+      - id: trailing-whitespace
+        exclude: (^packages/.*/_generated/|^packages/ui/src/generated/)
+      - id: check-yaml
+        exclude: ^website/
+      - id: check-json
+        exclude: tsconfig.*\.json$
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (workspace packages, src, tests, core scripts)
+        entry: uv run ruff check --force-exclude
+        language: system
+        types: [python]
+        files: ^(src/|tests/|packages/|scripts/(codegen|build_wheels|run_ci_tests|verify)\.py$)
+
+      - id: lint-imports
+        name: import-linter (architecture layer boundaries)
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        files: ^(src/|packages/.*/src/).*\.py$
+
+      - id: codegen-inputs
+        name: verify OpenAPI codegen input table
+        entry: uv run python scripts/codegen-inputs.py
+        language: system
+        pass_filenames: false
+        files: ^(contracts/openapi/|scripts/codegen(-inputs)?\.py$|packages/ui/scripts/codegen\.mjs$)
+
+      - id: codegen-check
+        name: verify generated Python & TypeScript models are up to date
+        entry: uv run python scripts/codegen.py --check
+        language: system
+        pass_filenames: false
+        files: ^(contracts/openapi/|scripts/codegen\.py$|packages/ui/scripts/codegen\.mjs$)
+
+      - id: dco-signoff
+        name: verify DCO Signed-off-by trailer (git commit -s)
+        entry: python -c "import re, sys; text = open(sys.argv[1], encoding='utf-8').read(); sys.exit(0 if re.search(r'^Signed-off-by:\s+.+<.+>', text, re.M) else print('Commit message missing DCO Signed-off-by trailer (use git commit -s).') or 1)"
+        language: system
+        stages: [commit-msg]
