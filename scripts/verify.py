@@ -67,19 +67,35 @@ def _clean_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("EUGENE_PLEXUS_")}
 
 
-def _venv_tool(name: str) -> str:
-    """Resolve a console script living next to the active Python interpreter."""
-    scripts_dir = Path(sys.executable).resolve().parent
-    candidates = [f"{name}.exe", name] if os.name == "nt" else [name]
-    for candidate in candidates:
-        path = scripts_dir / candidate
+def _venv_python() -> str:
+    """Resolve the workspace virtualenv Python, falling back to sys.executable."""
+    candidates = [
+        ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"),
+        Path(sys.executable).resolve(),
+    ]
+    for path in candidates:
         if path.is_file():
             return str(path)
+    return sys.executable
+
+
+def _venv_tool(name: str) -> str:
+    """Resolve a console script in the workspace .venv, next to Python, or on PATH."""
+    exe_names = [f"{name}.exe", name] if os.name == "nt" else [name]
+    search_dirs = [
+        ROOT / ".venv" / ("Scripts" if os.name == "nt" else "bin"),
+        Path(sys.executable).resolve().parent,
+    ]
+    for directory in search_dirs:
+        for candidate in exe_names:
+            path = directory / candidate
+            if path.is_file():
+                return str(path)
     found = shutil.which(name)
     if found:
         return found
     raise FileNotFoundError(
-        f"Required tool {name!r} was not found in {scripts_dir} or on PATH. "
+        f"Required tool {name!r} was not found in {search_dirs[0]} or on PATH. "
         "Run `uv sync --locked --dev` first."
     )
 
@@ -110,15 +126,15 @@ def _step_openapi(env: dict[str, str]) -> None:
         "    validate(doc, base_uri=spec.resolve().as_uri())\n"
         "    print(f'Validated {spec}')\n"
     )
-    _run([sys.executable, "-c", code], env=env)
+    _run([_venv_python(), "-c", code], env=env)
 
 
 def _step_codegen_inputs(env: dict[str, str]) -> None:
-    _run([sys.executable, "scripts/codegen-inputs.py"], env=env)
+    _run([_venv_python(), "scripts/codegen-inputs.py"], env=env)
 
 
 def _step_codegen(env: dict[str, str]) -> None:
-    _run([sys.executable, "scripts/codegen.py", "--check"], env=env)
+    _run([_venv_python(), "scripts/codegen.py", "--check"], env=env)
 
 
 def _step_lint_imports(env: dict[str, str]) -> None:
@@ -136,6 +152,7 @@ def _step_mypy(env: dict[str, str]) -> None:
             [mypy, f"packages/{pkg}/src", "--config-file", f"packages/{pkg}/pyproject.toml"],
             env=env,
         )
+    _run([mypy, "src"], env=env)
 
 
 def _step_frontend_typecheck(env: dict[str, str]) -> None:

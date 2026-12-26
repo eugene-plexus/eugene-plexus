@@ -28,28 +28,28 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check (workspace packages, src, tests, core scripts)
-        entry: uv run ruff check --force-exclude
+        entry: python scripts/verify.py --only ruff
         language: system
-        types: [python]
+        pass_filenames: false
         files: ^(src/|tests/|packages/|scripts/(codegen|build_wheels|run_ci_tests|verify)\.py$)
 
       - id: lint-imports
         name: import-linter (architecture layer boundaries)
-        entry: uv run lint-imports
+        entry: python scripts/verify.py --only lint-imports
         language: system
         pass_filenames: false
         files: ^(src/|packages/.*/src/).*\.py$
 
       - id: codegen-inputs
         name: verify OpenAPI codegen input table
-        entry: uv run python scripts/codegen-inputs.py
+        entry: python scripts/verify.py --only codegen-inputs
         language: system
         pass_filenames: false
         files: ^(contracts/openapi/|scripts/codegen(-inputs)?\.py$|packages/ui/scripts/codegen\.mjs$)
 
       - id: codegen-check
         name: verify generated Python & TypeScript models are up to date
-        entry: uv run python scripts/codegen.py --check
+        entry: python scripts/verify.py --only codegen
         language: system
         pass_filenames: false
         files: ^(contracts/openapi/|scripts/codegen\.py$|packages/ui/scripts/codegen\.mjs$)

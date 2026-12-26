@@ -387,8 +387,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         {
             "name": d.name,
             "kind": d.kind.value,
-            "totalBytes": d.totalBytes,
-            "freeBytes": d.freeBytes,
+            "totalBytes": d.memoryTotalBytes,
+            "freeBytes": d.memoryFreeBytes,
         }
         for d in snapshot.accelerators()
     ]
@@ -428,9 +428,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         print(f"  Web UI:     {'bundled' if ui_located else f'missing ({ui_located.reason})'}")
         if accelerators:
             for idx, acc in enumerate(accelerators):
+                total = acc.get("totalBytes")
                 mem = (
-                    f", {acc['totalBytes'] / (1024 ** 3):.1f} GiB"
-                    if isinstance(acc.get("totalBytes"), int) and acc["totalBytes"] > 0
+                    f", {total / (1024 ** 3):.1f} GiB"
+                    if isinstance(total, int) and total > 0
                     else ""
                 )
                 print(f"  Device [{idx}]: {acc['name']} ({acc['kind']}{mem})")
