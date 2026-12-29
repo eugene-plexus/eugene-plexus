@@ -139,10 +139,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" dist/* --clobber
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --clobber
           else
             gh release create "${{ github.ref_name }}" dist/* \
+              --repo "${{ github.repository }}" \
               --title "Eugene Plexus ${{ github.ref_name }}" \
               --generate-notes \
               --prerelease
@@ -150,6 +151,7 @@ jobs:
 
   deploy-website:
     name: Build & Deploy Website (GitHub Pages)
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
