@@ -100,7 +100,7 @@ jobs:
             EP_UPDATE_CHANNEL=releases
 
   publish-pypi:
-    name: Publish Wheels to PyPI (Trusted Publisher)
+    name: Publish Wheels to PyPI
     needs: [build-release-artifacts]
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
@@ -121,6 +121,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-wheels/
+          password: ${{ secrets.PYPI_API_TOKEN }}
           skip-existing: true
 
   github-release:
