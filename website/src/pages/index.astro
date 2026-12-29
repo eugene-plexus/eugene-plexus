@@ -48,16 +48,16 @@ const uses = [
     text: 'Keep Ollama, LM Studio, cloud accounts and coding subscriptions beside the models Eugene runs. Every app shares one address and switches automatically if one fails.',
   },
   {
-    icon: MessageSquare, title: 'Chat privately on your PC',
-    text: 'Download a model that fits your graphics card, then talk to it in your browser. What you type stays on your computer.',
+    icon: MessageSquare, title: 'Share local AI with your household',
+    text: 'Give everyone in your home or small team their own Workbench login with private chats, documents, and memory — no per-seat fees or model caps.',
   },
   {
     icon: FileText, title: 'Ask your own documents',
     text: 'Workbench answers from your files and folders with exact sources, and connects directly to Claude Code, Codex, Gemini CLI and Antigravity.',
   },
   {
-    icon: House, title: 'Work across your own machines',
-    text: 'Manage your desktop, laptop and home server from one browser. Let Workbench use your other computers with no VPN and nothing to open.',
+    icon: House, title: 'Always-on server + gaming PC GPU',
+    text: 'Keep the API endpoint running 24/7 on a NAS or Unraid box while your desktop GPU handles inference. Pause for gaming and fail over to cloud — or stay strictly local-only.',
   },
   {
     icon: Smartphone, title: 'Use it from your phone',
@@ -67,7 +67,7 @@ const uses = [
 
 // A question is a lower bar than a bug report, so it gets its own door,
 // with the title started for them. GitHub still needs an account.
-const askUrl = 'https://github.com/eugene-plexus/specs/issues/new?title=Question%3A%20';
+const askUrl = 'https://github.com/eugene-plexus/eugene-plexus/issues/new?title=Question%3A%20';
 
 // The install page's "Before you start", cut to what decides the answer.
 const requirements = [
@@ -225,7 +225,7 @@ const requirements = [
               <p>{stage.description}</p>
               <div class="stage-meta">
                 <span><Check size={14} aria-hidden="true" />{stage.output}</span>
-                <a href={`https://github.com/eugene-plexus/${stage.repo}`} aria-label={`Explore the ${stage.repo} source for ${stage.short.toLowerCase()}`}>Source <ArrowUpRight size={14} aria-hidden="true" /></a>
+                <a href={`https://github.com/eugene-plexus/eugene-plexus/tree/main/packages/${stage.repo}`} aria-label={`Explore the ${stage.repo} source for ${stage.short.toLowerCase()}`}>Source <ArrowUpRight size={14} aria-hidden="true" /></a>
               </div>
             </div>
           </li>
@@ -240,14 +240,14 @@ const requirements = [
         <p class="eyebrow"><span class="section-index">07 /</span> Built in the open</p>
         <h2 id="open-source-title">Built in the open, tested end to end</h2>
         <p>Eugene Plexus is actively developed under Apache 2.0, with versioned Windows, Linux, and container releases in {release.version}. Every shipped feature is backed by automated test suites and written acceptance records, with clear boundaries where platform coverage is still growing.</p>
-        <p>Follow the <a href="https://github.com/eugene-plexus/specs/blob/main/docs/design/audience-roadmap.md">current roadmap</a> and <a href="https://github.com/eugene-plexus/specs/tree/main/docs/acceptance">acceptance records</a> for what is built, what has been exercised, and what is next.</p>
-        <a class="button button-primary" href="https://github.com/eugene-plexus">Find us on GitHub <ArrowUpRight size={18} aria-hidden="true" /></a>
+        <p>Follow the <a href="https://github.com/eugene-plexus/eugene-plexus/blob/main/docs/design/audience-roadmap.md">current roadmap</a> and <a href="https://github.com/eugene-plexus/eugene-plexus/tree/main/docs/acceptance">acceptance records</a> for what is built, what has been exercised, and what is next.</p>
+        <a class="button button-primary" href="https://github.com/eugene-plexus/eugene-plexus">Find us on GitHub <ArrowUpRight size={18} aria-hidden="true" /></a>
       </div>
       <div>
         <Mascot pose="welcome" size={176} class="welcome-mascot" />
         <div class="project-facts">
         <div class="fact"><span>Project status</span><strong class="status"><span class="status-dot" aria-hidden="true"></span> In development</strong></div>
-        <div class="fact"><span>Core license</span><a href="https://github.com/eugene-plexus/specs/blob/main/LICENSE">Apache 2.0 <ArrowUpRight size={15} aria-hidden="true" /></a></div>
+        <div class="fact"><span>Core license</span><a href="https://github.com/eugene-plexus/eugene-plexus/blob/main/LICENSE">Apache 2.0 <ArrowUpRight size={15} aria-hidden="true" /></a></div>
         <div class="fact"><span>Built for</span><strong>Local LLM inference</strong></div>
         <div class="fact"><span>Development</span><a href="https://github.com/orgs/eugene-plexus/repositories">Public repositories <ArrowUpRight size={15} aria-hidden="true" /></a></div>
         </div>
@@ -301,6 +301,10 @@ const requirements = [
         <details>
           <summary>Can I manage more than one machine?<ChevronDown size={19} aria-hidden="true" /></summary>
           <p>Yes. Join machines and manage them from one console, which shows every machine's update status. A second machine can stand by to take over the control root. Each machine can keep a local copy of the models it runs, while leaving the original files alone. A person's own computer anywhere can be a <a href="/job-sites">Job Site</a> for Workbench. Use a trusted LAN or a mesh VPN such as Tailscale to reach the console from other devices.</p>
+        </details>
+        <details data-plain>
+          <summary>What happens when my gaming PC is off or I'm playing a game?<ChevronDown size={19} aria-hidden="true" /></summary>
+          <p>Pause inference in one click from the Windows tray (or stop the engine from any browser) to free your GPU right away. You choose per route what happens next: automatically fail over to a cloud backup (such as OpenRouter, OpenAI, Anthropic, or Gemini) so everyone else in the house keeps chatting without interruption, or mark a key or route local-only so it fails closed and never sends prompts off your network.</p>
         </details>
         <details>
           <summary>How can I get involved?<ChevronDown size={19} aria-hidden="true" /></summary>

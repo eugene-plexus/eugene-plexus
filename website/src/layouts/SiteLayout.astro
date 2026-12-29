@@ -44,7 +44,9 @@ const metadata = !noindex && Astro.site ? structuredData(Astro.site, canonical, 
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={new URL('/screenshots/multi-machine-backends.webp', Astro.site ?? 'https://eugeneplexus.com').toString()} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={new URL('/screenshots/multi-machine-backends.webp', Astro.site ?? 'https://eugeneplexus.com').toString()} />
     <title>{title}</title>
   </head>
   <body>
@@ -89,9 +91,9 @@ const metadata = !noindex && Astro.site ? structuredData(Astro.site, canonical, 
           <a href="/architecture">Architecture</a>
           <a href="/first-search">The first web search</a>
           <a href="/cache-aware-balancing">Cache-aware balancing</a>
-          <a href="https://github.com/eugene-plexus">GitHub <ArrowUpRight size={15} aria-hidden="true" /></a>
-          <a href="https://github.com/eugene-plexus/specs#readme">Documentation <ArrowUpRight size={15} aria-hidden="true" /></a>
-          <a href="https://github.com/eugene-plexus/website">Website source <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="https://github.com/eugene-plexus/eugene-plexus">GitHub <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="https://github.com/eugene-plexus/eugene-plexus#readme">Documentation <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="https://github.com/eugene-plexus/eugene-plexus/tree/main/website">Website source <ArrowUpRight size={15} aria-hidden="true" /></a>
         </nav>
       </div>
       <div class="container footer-bottom">

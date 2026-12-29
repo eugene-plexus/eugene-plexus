@@ -5,7 +5,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)](pyproject.toml)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-6BA539.svg)](contracts/openapi/)
 
-**Self-hosted control plane for organized local AI inference — zero-copy model folders, hardware-fit scoring, supervised upstream engines, and unified OpenAI / Anthropic / Gemini / MCP endpoints.**
+**Self-hosted control plane for organized local AI inference — zero-copy model folders, hardware-fit scoring, multi-machine GPU mesh, household accounts, and unified OpenAI / Anthropic / Gemini / MCP endpoints.**
 
 [Website & Install Guide](https://eugeneplexus.com/install/) ·
 [Workbench Chat & Studio](https://eugeneplexus.com/workbench/) ·
@@ -14,11 +14,55 @@
 
 ---
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/multi-machine-backends.webp">
+        <img src="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/multi-machine-backends.webp" alt="Eugene Plexus multi-machine backends showing a container host and an RTX 5090 workstation managed from one console" />
+      </a>
+      <br />
+      <strong>One Console, Multiple Machines</strong> — Keep the control plane &amp; API endpoint on an always-on NAS/Unraid box while running heavy inference on your gaming PC's GPU.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/discover-fit.webp">
+        <img src="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/discover-fit.webp" alt="Eugene Plexus Library Discover view with hardware-fit scoring across quantizations and context sizes" />
+      </a>
+      <br />
+      <strong>Hardware-Fit Scoring Before You Download</strong> — See exact VRAM, RAM offload, and context-length fit for each machine before pulling a 20+ GB file.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/src/assets/screenshots/workbench-citation.png">
+        <img src="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/src/assets/screenshots/workbench-citation.png" alt="Eugene Plexus Workbench chat interface with per-person sign-in, cited document search, and personal memory" />
+      </a>
+      <br />
+      <strong>Workbench for the Whole Household</strong> — Per-person sign-in with private chat history, cited document collections, personal memory, and web search.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/gateway-observability.webp">
+        <img src="https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/website/public/screenshots/gateway-observability.webp" alt="Eugene Plexus Gateway Observability dashboard showing backend capacity, routing slots, and traffic status" />
+      </a>
+      <br />
+      <strong>Gateway Observability &amp; Fair Queueing</strong> — Live routing slots, capacity gauges, and prompt-cache-aware load balancing across every backend.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Built for Real Home & Multi-Machine Setups
+
+- **Always-on Unraid / NAS front door + Gaming PC GPU worker (with optional cloud failover):** Run the lightweight control plane and unified API endpoint (`:8080`) 24/7 on Unraid, a mini-PC, or a homelab server, then enroll your gaming desktop (e.g., an RTX 5090) as a GPU worker over LAN or Tailscale. When you sit down to game, pause inference in one click from the Windows tray — and choose per route whether requests **fail over automatically to a cloud backup** (OpenRouter, OpenAI, Anthropic, Gemini) or **fail closed** to stay strictly local-only. Sleeping models wake automatically on demand.
+- **Serve one local AI stack to everyone in the house:** Use the built-in **People** directory and **Workbench** (one-click install from **Apps**) so every household member gets their own login, private chats, document collections, and memory — 100% Apache 2.0 open source with no per-seat fees or model caps. Fair queueing and cache-aware routing keep concurrent requests smooth, and you can issue per-app keys for Open WebUI, Cursor, Claude Code, or Codex.
+
+---
+
 ## Why Eugene Plexus?
 
 Local inference tools frequently force an unpleasant trade-off: either copy your multi-gigabyte weights into an opaque content-addressed blob store wrapped around a single engine, or hand-maintain shell scripts, port numbers, and proxy configs across machines.
 
-**Eugene Plexus (`v0.7.6`) organizes local inference without taking ownership of your files:**
+**Eugene Plexus (`v0.7.5`) organizes local inference without taking ownership of your files:**
 
 1. **Zero-copy model folders.** Point Eugene at the folders where you already keep GGUF, safetensors, diffusion/Flux checkpoints, and LoRAs. Eugene scans and indexes them in place, downloads resumably from Hugging Face straight into your chosen folder, and leaves every model file untouched if you ever uninstall.
 2. **Hardware-fit scoring before launch.** Inspect VRAM/RAM fit across quantizations and cards before downloading or launching, then save per-model launch profiles.
@@ -36,53 +80,45 @@ Local inference tools frequently force an unpleasant trade-off: either copy your
 
 ## Quick Start
 
-### 1. Instant zero-admin trial (`uvx` / PyPI)
+### 1. One-Command OS Service Installers (`v0.7.5`, Recommended)
 
-Try Eugene in user space with a single command (requires [`uv`](https://docs.astral.sh/uv/)):
-
-```bash
-uvx eugene-plexus --open
-```
-
-Or install into a persistent tool environment and point it directly at an existing models directory:
-
-```bash
-uv tool install eugene-plexus
-eugene up --models-dir ~/models --open
-```
-
-Useful CLI commands:
-
-```bash
-eugene up --lan --open       # Start daemon and listen on LAN / Tailscale
-eugene status                # Check local daemon health
-eugene doctor                # Inspect detected GPUs, RAM, UI bundle, and ports
-eugene join --control <url> --token <jwt>   # Enroll a secondary GPU worker machine
-```
-
-### 2. Always-on OS Service Installers (Recommended for permanent hosts)
-
-Installs an isolated Python runtime, registers an OS background service that survives reboots without an interactive login (plus the Windows tray pause/resume icon for gaming), and requires no pre-installed Python, Node.js, or Git.
+Installs an isolated Python runtime, registers an OS background service that survives reboots without an interactive login (plus the Windows tray pause/resume icon for gaming), and requires no pre-installed Python, Node.js, or Git. Everything after installation happens in your browser at `http://127.0.0.1:8079/`.
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/install.ps1 | iex
+irm https://eugeneplexus.com/releases/v0.7.5/install.ps1 | iex
 ```
 
 **Linux & macOS:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/eugene-plexus/eugene-plexus/main/installers/install.sh | sh
+curl -fsSL https://eugeneplexus.com/releases/v0.7.5/install.sh | sh
 ```
 
-### 3. Docker / NAS Control Plane
+See the full [Install & First-Reply Guide](https://eugeneplexus.com/install/) for per-user installs (`-NoService` / `--user`), updates, and clean removal.
+
+### 2. Docker, Unraid & NAS Control Plane
 
 ```bash
 docker compose -f installers/docker/compose.yaml up -d
 ```
 
-Prebuilt images publish to `ghcr.io/eugene-plexus/control-plane:edge` and versioned `v0.7.x` tags. Mount your models directory at `/models` and optional NVIDIA GPU passthrough (`capabilities: [gpu]`) as shown in [`installers/docker/compose.yaml`](installers/docker/compose.yaml).
+- **Prebuilt images:** `ghcr.io/eugene-plexus/control-plane:v0.7.5` (and `:edge`). Mount your models directory at `/models` and optional NVIDIA GPU passthrough (`capabilities: [gpu]`) as shown in [`installers/docker/compose.yaml`](installers/docker/compose.yaml).
+- **Unraid:** Use the included template at [`installers/unraid/eugene-plexus.xml`](installers/unraid/eugene-plexus.xml) to run the control plane and `:8080` API door 24/7 on your Unraid server.
+- **Add your gaming PC's GPU:** Open **Machines → Add a node** in the NAS console to mint a one-time join token, then run the printed command on your desktop to install and join in one step:
+
+  ```powershell
+  # Windows GPU worker
+  & ([scriptblock]::Create((irm https://eugeneplexus.com/releases/v0.7.5/install.ps1))) -Join 'http://NAS-IP:8283' -Token 'JOIN-TOKEN'
+  ```
+
+  ```sh
+  # Linux GPU worker
+  curl -fsSL https://eugeneplexus.com/releases/v0.7.5/install.sh | sh -s -- --join 'http://NAS-IP:8283' --token 'JOIN-TOKEN'
+  ```
+
+  Once joined, manage and launch models on your desktop GPU directly from the NAS console.
 
 ---
 

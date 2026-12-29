@@ -42,7 +42,7 @@ volumes:
 `;
 const joinWindows = `& ([scriptblock]::Create((irm ${base}/install.ps1))) -Join 'http://NAS-IP:8283' -Token 'JOIN-TOKEN'`;
 const joinLinux = `curl -fsSL ${base}/install.sh | sh -s -- --join 'http://NAS-IP:8283' --token 'JOIN-TOKEN'`;
-const askUrl = 'https://github.com/eugene-plexus/specs/issues/new?title=Question%3A%20';
+const askUrl = 'https://github.com/eugene-plexus/eugene-plexus/issues/new?title=Question%3A%20';
 // "Pick your computer": link names stay exactly the section names, and the
 // note beside each says who it is for. A script marks the visitor's own
 // system; without JavaScript these are plain links to the same sections.
@@ -197,7 +197,7 @@ const choices = [
       <p><strong>From v0.3.0 or later to {release.version}:</strong> update the active control root and every standby first, then every gateway and agent, then open <strong>Machines → Versions → Update all</strong> for every other machine and its installed catalogue apps, including Workbench. Containers still update through Docker or their NAS controls; pull <code>{release.container}</code> and keep your existing volumes, ports and hostname.</p>
       <p><strong>From v0.1.0, update from the console: the control root first, then every other machine.</strong> Bring a v0.1.0 install through v0.3.0 once before moving to v0.4.0 or later, because later releases no longer convert retired v0.1 data. <a href="/guides/update-from-v0-1-0">The update guide</a> has the v0.1 steps, and what to do after. <strong>Machines → Versions</strong> shows what each machine runs and whether a newer version is out, and updates any machine from whichever console you have open. Eugene checks GitHub for a newer version a minute after it starts and every six hours, and installs only when you press Update. <strong>Settings → Updates</strong> turns the check off or changes the channel.</p>
       <p><strong>From v0.2.0 to v0.2.3:</strong> update the control root first, then every standby root, before anything else; machines on mixed versions refuse Workbench model requests until they match. Workbench moves its data to a new format and keeps a copy of the old store. Open <strong>Machines → Versions → Update all</strong> to update the remaining machines and their installed catalogue apps, including Workbench, in one operation. Each machine follows its selected update channel. Progress survives closing the page or restarting the console. Containers still update through Docker or their NAS controls; if the root needs a manual update, the other machines wait. Offline machines and failures are listed individually.</p>
-      <p><strong>From an alpha, move to v0.1.0 first:</strong> run v0.1.0's install command on each machine (<code>irm https://eugeneplexus.com/releases/v0.1.0/install.ps1 | iex</code> on Windows, <code>curl -fsSL https://eugeneplexus.com/releases/v0.1.0/install.sh | sh</code> on Linux), then update. An alpha's console would skip v0.1.0. Alpha.2 or earlier needs a fresh install; see the <a href="https://github.com/eugene-plexus/specs/blob/main/docs/releases/v0.1.0-alpha.3.md#moving-from-alpha2">alpha.3 release notes</a>.</p>
+      <p><strong>From an alpha, move to v0.1.0 first:</strong> run v0.1.0's install command on each machine (<code>irm https://eugeneplexus.com/releases/v0.1.0/install.ps1 | iex</code> on Windows, <code>curl -fsSL https://eugeneplexus.com/releases/v0.1.0/install.sh | sh</code> on Linux), then update. An alpha's console would skip v0.1.0. Alpha.2 or earlier needs a fresh install; see the <a href="https://github.com/eugene-plexus/eugene-plexus/blob/main/docs/releases/v0.1.0-alpha.3.md#moving-from-alpha2">alpha.3 release notes</a>.</p>
       <p><a href="/recovery">Read the backup and recovery guide before updating.</a> Create and rehearse a checkpoint once your install is set up.</p>
       <p>These versioned commands stay on <strong>{release.version}</strong>; they do not silently follow development changes. Do not run an older installer over a newer installation.</p>
       <details>
@@ -237,7 +237,7 @@ const choices = [
         <dd>Begin with a local folder. A Windows service needs its own file-server login under Settings → Model storage on each machine; a drive letter mapped in your desktop session may not exist for it.</dd>
       </dl>
       <p data-plain>Not sure what went wrong, or just have a question? <a href={askUrl}>Ask it on GitHub</a>. You need a free GitHub account.</p>
-      <p><a href="https://github.com/eugene-plexus/specs/issues/new">Report a problem on GitHub</a>. Include <strong>{release.version}</strong>, your OS, GPU and RAM, what you were trying to do, and the error text. Remove passphrases, API keys, private paths and prompts from shared logs or screenshots.</p>
+      <p><a href="https://github.com/eugene-plexus/eugene-plexus/issues/new">Report a problem on GitHub</a>. Include <strong>{release.version}</strong>, your OS, GPU and RAM, what you were trying to do, and the error text. Remove passphrases, API keys, private paths and prompts from shared logs or screenshots.</p>
     </section>
   </div>
 </SiteLayout>

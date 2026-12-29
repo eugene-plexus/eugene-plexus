@@ -8,7 +8,7 @@ import { cacheAwareBalancingShipped } from '../lib/features';
 const title = 'Architecture of a self-hosted LLM gateway | Eugene Plexus';
 const description = 'How the parts of Eugene Plexus fit together: the agent on each machine, the LLM gateway your tools talk to, the drivers and engines behind it, the model library, the control root, and the apps and Job Sites around them. With the current limits.';
 const guides = `https://github.com/eugene-plexus/specs/blob/${docs.commit}/docs`;
-const records = 'https://github.com/eugene-plexus/specs/blob/main/docs/acceptance';
+const records = 'https://github.com/eugene-plexus/eugene-plexus/blob/main/docs/acceptance';
 
 const components = [
   {
@@ -175,7 +175,7 @@ const glossary = [
             </div>
             <p>{c.what}</p>
             <p class="talks"><strong>Talks to:</strong> {c.talks}</p>
-            <a href={`https://github.com/eugene-plexus/${c.repo}`}>Source <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href={`https://github.com/eugene-plexus/eugene-plexus/tree/main/packages/${c.repo}`}>Source <ArrowUpRight size={14} aria-hidden="true" /></a>
           </article>
         ))}
       </div>
@@ -310,9 +310,9 @@ const glossary = [
         <p class="eyebrow"><span class="section-index">06 /</span> Current boundaries</p>
         <h2 id="status-title">The current release and its limits</h2>
         <p class="glossary-intro">As of December 7, 2026. {release.version} is early software that works, but has the limits below. A v0.1.0 install updates from the console, the control root first (moving through v0.3.0 once before v0.4+); an alpha moves to v0.1.0 first. Versioned installers and a matching container image are available; this is not a production-readiness claim. <a href="/install">Installation guide</a>.</p>
-        <p class="glossary-intro">The <a href={`${guides}/support-matrix.md`}>support matrix</a> says what has been measured, simulated or is still pending, and the <a href="https://github.com/eugene-plexus/specs/tree/main/docs/acceptance">acceptance records</a> hold each test's setup and results.</p>
+        <p class="glossary-intro">The <a href={`${guides}/support-matrix.md`}>support matrix</a> says what has been measured, simulated or is still pending, and the <a href="https://github.com/eugene-plexus/eugene-plexus/tree/main/docs/acceptance">acceptance records</a> hold each test's setup and results.</p>
         <p class="glossary-intro">For timings, see the <a href={`${records}/control-plane-measurements.md`}>control-plane measurement record</a>, with hardware, baselines and limits for each observation.</p>
-        <a class="text-link" href="https://github.com/eugene-plexus/specs/blob/main/docs/design/audience-roadmap.md">Follow the roadmap <ArrowUpRight size={17} aria-hidden="true" /></a>
+        <a class="text-link" href="https://github.com/eugene-plexus/eugene-plexus/blob/main/docs/design/audience-roadmap.md">Follow the roadmap <ArrowUpRight size={17} aria-hidden="true" /></a>
       </div>
       <dl class="glossary">
         <div class="glossary-row" id="known-issues">
@@ -366,7 +366,7 @@ const glossary = [
         </div>
         <div class="glossary-row">
           <dt>Trust boundary</dt>
-          <dd>Every machine signs with its own Ed25519 token key, made on that machine and never sent anywhere. The control root publishes a signed list of the keys it trusts and signs standby snapshots, so a stolen worker key reads only what that worker could, and stops working when the root drops it (<a href="https://github.com/eugene-plexus/specs/blob/main/docs/design/per-node-token-keys.md">design</a>). Updated machines use pinned TLS between machines and stop accepting cross-machine writes after 24 hours without root contact. Delegated operations powers (Models, Updates and restarts) use 10-minute per-machine tokens with a 90-day audit log, while secrets stay with the owner. Shared egress guards block loopback, link-local and cloud metadata targets on remote MCP, memory servers and alert webhooks (with an owner toggle for private-LAN webhooks). On Linux and macOS, Eugene runs under its own account by default, and the Windows install folder is private to the service and administrators. A new install needs a passphrase of at least 12 characters, and browser requests addressed to an unrecognized public host name are refused. Settings guides HTTPS setup and trusted proxies, and the container can serve the console and Workbench on one HTTPS port.</dd>
+          <dd>Every machine signs with its own Ed25519 token key, made on that machine and never sent anywhere. The control root publishes a signed list of the keys it trusts and signs standby snapshots, so a stolen worker key reads only what that worker could, and stops working when the root drops it (<a href="https://github.com/eugene-plexus/eugene-plexus/blob/main/docs/design/per-node-token-keys.md">design</a>). Updated machines use pinned TLS between machines and stop accepting cross-machine writes after 24 hours without root contact. Delegated operations powers (Models, Updates and restarts) use 10-minute per-machine tokens with a 90-day audit log, while secrets stay with the owner. Shared egress guards block loopback, link-local and cloud metadata targets on remote MCP, memory servers and alert webhooks (with an owner toggle for private-LAN webhooks). On Linux and macOS, Eugene runs under its own account by default, and the Windows install folder is private to the service and administrators. A new install needs a passphrase of at least 12 characters, and browser requests addressed to an unrecognized public host name are refused. Settings guides HTTPS setup and trusted proxies, and the container can serve the console and Workbench on one HTTPS port.</dd>
         </div>
         <div class="glossary-row">
           <dt>Model settings</dt>
@@ -386,7 +386,7 @@ const glossary = [
         <p class="eyebrow"><span class="section-index">07 /</span> The words</p>
         <h2 id="glossary-title">Glossary</h2>
         <p class="glossary-intro">Eight words that mean specific things here.</p>
-        <a class="text-link" href="https://github.com/eugene-plexus/specs/tree/main/docs/design">Read the design documents <ArrowUpRight size={17} aria-hidden="true" /></a>
+        <a class="text-link" href="https://github.com/eugene-plexus/eugene-plexus/tree/main/docs/design">Read the design documents <ArrowUpRight size={17} aria-hidden="true" /></a>
       </div>
       <dl class="glossary">
         {glossary.map((g) => (

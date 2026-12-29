@@ -28,8 +28,8 @@ export function structuredData(site: URL, canonical: URL, title: string, descrip
                 description: projectDescription,
                 version: release.version,
                 creativeWorkStatus: `${release.version}: early software, with known limits.`,
-                license: 'https://github.com/eugene-plexus/specs/blob/main/LICENSE',
-                codeRepository: Object.keys(release.components).map(name => `https://github.com/eugene-plexus/${name}`),
+                license: 'https://github.com/eugene-plexus/eugene-plexus/blob/main/LICENSE',
+                codeRepository: 'https://github.com/eugene-plexus/eugene-plexus',
             },
             {
                 '@type': 'WebPage',
