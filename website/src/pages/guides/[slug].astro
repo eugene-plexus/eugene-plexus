@@ -11,7 +11,7 @@ export function getStaticPaths() {
 
 const { guide } = Astro.props as { guide: Guide };
 const { Content } = guide;
-const report = `https://github.com/eugene-plexus/specs/issues/new?title=${encodeURIComponent(`Guide: ${guide.title}`)}`;
+const report = `https://github.com/eugene-plexus/eugene-plexus/issues/new?title=${encodeURIComponent(`Guide: ${guide.title}`)}`;
 ---
 
 <SiteLayout title={`${guide.title} | Eugene Plexus`} description={guide.description}>

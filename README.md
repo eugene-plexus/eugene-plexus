@@ -56,6 +56,8 @@
 - **Always-on Unraid / NAS front door + Gaming PC GPU worker (with optional cloud failover):** Run the lightweight control plane and unified API endpoint (`:8080`) 24/7 on Unraid, a mini-PC, or a homelab server, then enroll your gaming desktop (e.g., an RTX 5090) as a GPU worker over LAN or Tailscale. When you sit down to game, pause inference in one click from the Windows tray — and choose per route whether requests **fail over automatically to a cloud backup** (OpenRouter, OpenAI, Anthropic, Gemini) or **fail closed** to stay strictly local-only. Sleeping models wake automatically on demand.
 - **Serve one local AI stack to everyone in the house:** Use the built-in **People** directory and **Workbench** (one-click install from **Apps**) so every household member gets their own login, private chats, document collections, and memory — 100% Apache 2.0 open source with no per-seat fees or model caps. Fair queueing and cache-aware routing keep concurrent requests smooth, and you can issue per-app keys for Open WebUI, Cursor, Claude Code, or Codex.
 
+  👉 Step-by-step walkthrough: **[Share local AI with your household (NAS + gaming PC + cloud backup)](https://eugeneplexus.com/guides/household-nas-and-gaming-pc)**
+
 ---
 
 ## Why Eugene Plexus?
